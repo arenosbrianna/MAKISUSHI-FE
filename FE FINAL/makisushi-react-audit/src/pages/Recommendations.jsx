@@ -44,7 +44,7 @@ export function RecommendationsPanel({ F, limit = 8, title = "Recommended action
           <thead><tr><th>Action</th><th>Ingredient or dish</th><th>Detail</th></tr></thead>
           <tbody>
             {shown.length ? shown.map((r, k) => (
-              <tr key={k} className={r.page ? "click" : ""} onClick={() => { if (r.page) { goto(r.page, r.patch || {}); } }}>
+              <tr key={k} className={r.page ? "click" : ""} onClick={() => { if (r.page) { if (r.patch) set(r.patch); goto(r.page); } }}>
                 <td><Chip cls={r.lvl === "bad" ? "bad" : KIND_CLS[r.kind] || "flat"}>{r.kind}</Chip></td>
                 <td><b>{r.what}</b></td>
                 <td style={{ whiteSpace: "normal" }}>{r.kind === "Weather" || r.kind === "Season" ? r.action : r.why}</td>

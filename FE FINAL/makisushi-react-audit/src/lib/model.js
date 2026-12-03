@@ -50,8 +50,8 @@ export function initModel(data) {
     const fixDel = (dl) => (dl || []).forEach((d) => { const i = BYID[d[0]]; if (i) d[4] = i.pack; });
     // the deliveries of a plan: the packs of a week arrive on the supplier's delivery days of that week (plan start + week offset
     // + lead time, then every delivery interval), shared out as evenly as possible, so a week's order arrives within its week
-    const buildDel = (plan, method, startDate) => {
-      const p0 = Date.parse(startDate);
+    const p0 = Date.UTC(+data.meta.plan_start.slice(0, 4), +data.meta.plan_start.slice(5, 7) - 1, +data.meta.plan_start.slice(8, 10));
+    const buildDel = (plan, method) => {
       const out = [];
       (plan || []).forEach((p) => {
         const i = BYID[p.ing];
@@ -63,10 +63,8 @@ export function initModel(data) {
     };
     const fixRun = (r) => {
       const before = (r.plan || []).reduce((t, p) => t + (p.cost || 0), 0);
-      r.solver_packs = sum((r.plan || []).map((p) => p.packs));
       fixPlan(r.plan || []);
-      r.deliveries = buildDel(r.plan, (r.deliveries && r.deliveries[0] && r.deliveries[0][2]) || "MILP", r.plan_start || data.meta.plan_start);
-      r.solver_purchase_php = r.purchase_php;
+      r.deliveries = buildDel(r.plan, (r.deliveries && r.deliveries[0] && r.deliveries[0][2]) || "MILP");
       const after = (r.plan || []).reduce((t, p) => t + (p.cost || 0), 0), delta = after - before;
       r.purchase_php = Math.round(after * 100) / 100;
       const bc = r.budget_check, wk1 = (r.plan || []).filter((p) => p.week === 1);
@@ -115,9 +113,7 @@ export function selectPlan(id) {
   if (!r || (D.opt && D.opt.run_id === r.id)) return;
   D.plan = r.plan;
   D.deliveries = r.deliveries;
-  D.opt = { ...D.opt, run_id: r.id, plan_start: r.plan_start, generated_at: r.generated_at, horizon: r.horizon, method: r.method, owner: r.owner || null, bt: r.bt || levelBacktest(r.level), budget_check: r.budget_check, status: r.status, objective: r.objective, service: r.level, purchase_php: r.purchase_php };
-  M.plan_start = r.plan_start;
-  M.horizon_weeks = r.horizon;
+  D.opt = { ...D.opt, run_id: r.id, owner: r.owner || null, bt: r.bt || levelBacktest(r.level), budget_check: r.budget_check, status: r.status, objective: r.objective, service: r.level, purchase_php: r.purchase_php };
   M.service = r.level;
   Z = zFor(r.level || 0.99);
 }
@@ -356,44 +352,26 @@ export function firstArrival(id, week = 1) {
 // deliveries: what the stock does not cover is bought that day (market), so it does not run out.
 export const pathDays = (id) => Math.min(D.fdates.length, 14 + Math.max(0, (BYID[id] && BYID[id].lead) || 0));
 export const isMarketBuy = (id) => D.plan.some((p) => p.ing === id && p.rule === "daily market buy");
-// Add material staff-meal use only when the stored forecast covers recipe demand alone.
-export function forecastUse(id, k, value = D.fc[id].y[k] || 0) {
-  const f0 = D.fc[id].y[0] || 0;
-  const staff = staffPerDay(id), included = forecastHasStaff(id);
-  const material = staff / ((included ? f0 : f0 + staff) || 1) >= 0.05;
-  return { total: value + (material && !included ? staff : 0), staff: material ? Math.min(staff, included ? value : staff) : 0 };
-}
-
 export function stockPath(id, withDeliveries = true, scale = 1) {
-  const i = BYID[id], dates = D.fdates.slice(0, pathDays(id)), fdays = dates.length;
-  const use = dates.map((_, k) => forecastUse(id, k).total * scale), del = new Array(fdays).fill(0);
+  const i = BYID[id], fdays = pathDays(id), use = D.fc[id].y.slice(0, fdays).map((v) => v * scale), del = new Array(fdays).fill(0);
   const market = withDeliveries && isMarketBuy(id), mkt = new Array(fdays).fill(0);
-  if (withDeliveries) D.deliveries.filter((x) => x[0] === id).forEach((x) => { const k = dates.indexOf(x[3]); if (k >= 0 && k < fdays) del[k] += x[4]; });
-  const onHand = Math.max(0, series(id).close[LAST]);
-  let unallocated = onHand;
-  const bs = batchesOf(id).map((b) => {
-    const q = Math.min(b[2], unallocated);
-    unallocated -= q;
-    return { exp: b[4], q };
-  });
-  const inBatches = onHand - unallocated;
+  if (withDeliveries) D.deliveries.filter((x) => x[0] === id).forEach((x) => { const k = idxOf(x[3]) - LAST - 1; if (k >= 0 && k < fdays) del[k] += x[4]; });
+  const bs = batchesOf(id).map((b) => ({ exp: b[4], q: b[2] }));
+  const onHand = Math.max(0, series(id).close[LAST]), inBatches = sum(bs.map((b) => b.q));
   if (onHand > inBatches + 1e-6) bs.push({ exp: LAST + Math.max(1, i.shelf), q: onHand - inBatches });   // stock without a batch record
-  const stock = [], waste = [], short = [], usable = [], expired = [];
+  const stock = [], waste = [], short = [];
   for (let k = 0; k < fdays; k++) {
-    const day = idxOf(dates[k]);
+    const day = LAST + 1 + k;
     if (del[k] > 0) bs.push({ exp: day + Math.max(1, i.shelf), q: del[k] });
-    const expiredBatches = bs.filter((b) => b.q > 0 && b.exp < day);
-    const w = sum(expiredBatches.map((b) => b.q));
-    expired.push(expiredBatches.map(({ exp, q }) => ({ exp, q })));
-    expiredBatches.forEach((b) => { b.q = 0; });
+    let w = 0;
+    bs.forEach((b) => { if (b.q > 0 && b.exp < day) { w += b.q; b.q = 0; } });
     bs.sort((a, b) => a.exp - b.exp);
-    usable.push(sum(bs.map((b) => b.q)));
     let u = use[k];
     for (const b of bs) { if (u <= 0) break; if (b.q > 0) { const t = Math.min(b.q, u); b.q -= t; u -= t; } }
     if (market && u > 0) { mkt[k] = u; u = 0; }
     stock.push(sum(bs.map((b) => b.q))); waste.push(w); short.push(u);
   }
-  return { start: onHand, use, del, mkt, market, stock, waste, short, usable, expired };
+  return { start: onHand, use, del, mkt, market, stock, waste, short };
 }
 // the first forecast day on which the stock does not cover the day's use, or -1
 export function runOutDay(id, withDeliveries = true, scale = 1) {

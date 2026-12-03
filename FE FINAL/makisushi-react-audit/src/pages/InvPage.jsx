@@ -9,8 +9,6 @@ import { HBars, StackCols, Donut, StackH } from "../components/Charts.jsx";
 import { Kpi, Kpis, deltaEl, TabBar, Chip, Legend, Info, NoteTip, AggSeg } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
 import { RiskPanels, TrimPanel, CoverPanel } from "./StockPanels.jsx";
-import { ExceptionList } from "./TodayPage.jsx";
-import { dateLabel, inventoryExceptions } from "../lib/operations.js";
 import { tabOf } from "../lib/constants.js";
 import { nice } from "./PrepPanel.jsx";
 
@@ -36,13 +34,14 @@ export function stockStatus(i) {
 // what this week's purchase plan does for the ingredient
 export function planAction(i) {
   const p1 = planRow(i.id, 1), p2 = planRow(i.id, 2);
-  if (p1 && p1.rule === "daily market buy") return `Daily market estimate: ${qty(p1.demand / 7, i.uom)} per day`;
-  if (p1?.qty > 0) {
-    const arrival = firstArrival(i.id, 1);
-    return `Planned ${qty(p1.qty, i.uom)}${arrival ? " · arrival " + dateLabel(arrival) : ""}`;
+  if (p1 && p1.rule === "daily market buy") return `Buy fresh each day: about ${qty(p1.demand / 7, i.uom)} a day`;
+  if (p1 && p1.qty > 0) {
+    if (p1.rule === "daily market buy") return `Buy fresh each day: ${qty(p1.qty, i.uom)} this week`;
+    const a = firstArrival(i.id, 1);
+    return `Order ${qty(p1.qty, i.uom)}${a ? " · arrives " + fiso(a) : ""}`;
   }
-  if (p2?.qty > 0) return `${qty(p2.qty, i.uom)} planned for week 2`;
-  return "No planned order";
+  if (p2 && p2.qty > 0) return `No order this week; ${qty(p2.qty, i.uom)} next week`;
+  return "No order for 2 weeks";
 }
 export const statusText = (st) => (st.r === "bad" ? "Ran out" : st.r === "warn" ? "Short before delivery" : st.over ? "Overstocked" : "OK");
 const sevOf = (st) => (st.r === "bad" ? 0 : st.r === "warn" ? 1 : st.over ? 2 : 3);
@@ -95,35 +94,22 @@ function InvKpis({ F }) {
 }
 
 export function InvPage({ F }) {
-  const { S, goto } = useApp();
-  if (tabOf("inv", S) === "monitor") return (
-    <section className="panel workflow-card">
-      <ExceptionList rows={inventoryExceptions(F)} />
-      <button className="btn" onClick={() => goto("inv", { itab: "status", invAll: true, ing: 0, sup: 0, store: "" })}>Show all ingredients</button>
-      <details className="workflow-detail"><summary>Inventory summary</summary><InvKpis F={F} />
-        <div className="grid forecast-detail"><CoverPanel F={F} cls="c6" /><TrimPanel F={F} cls="c6" /></div>
-      </details>
-    </section>
-  );
-  return <InventoryDetails F={F} />;
-}
-
-function InventoryDetails({ F }) {
   const { S, set, exp } = useApp();
   const soView = S.soView || "all", setSoView = (v) => set({ soView: v });
-  const ids = F.map((i) => i.id), set_ = new Set(ids), w = win(S);
+  const ids = F.map((i) => i.id), set_ = new Set(ids), w = win(S), hasPrev = w.pb >= 0 && w.pa <= w.pb;
   const rows = F.map((i) => ({ i, st: stockStatus(i) }));
   const tableRows = rows.slice().sort((a, b) => sevOf(a.st) - sevOf(b.st) || a.st.d - b.st.d);
   const flagged = tableRows.filter((r) => sevOf(r.st) < 3);
   const shown = S.invAll ? tableRows : flagged;
-
+  const low = rows.slice().sort((a, b) => a.st.d - b.st.d).slice(0, 6);
   const tab = tabOf("inv", S);
 
   // stockouts by ingredient, split by what happened: an emergency buy (still served) or a lost sale
-  const so = soIn(set_, w.a, w.b);
+  const so = soIn(set_, w.a, w.b), soP = hasPrev ? soIn(set_, w.pa, w.pb).length : null;
   const byIng = {};
   so.forEach((x) => { const o = (byIng[x[1]] || (byIng[x[1]] = { em: 0, lost: 0 })); if ((x[5] || 0) > 0) o.em++; else o.lost++; });
   const outRows = Object.entries(byIng).map(([id, o]) => ({ i: BYID[id], ...o, n: o.em + o.lost })).sort((a, b) => b.n - a.n).slice(0, 10);
+  const cost = lostMargin(set_, w.a, w.b) + emergencyValue(set_, w.a, w.b);
   const sp = stockoutSplit(set_, w.a, w.b);
   // the events one by one: when, what, and how it ended (an emergency buy kept the dish on the menu; a lost sale did not)
   const evAll = so.slice().sort((a, b) => b[0] - a[0] || b[3] - a[3]);
@@ -136,19 +122,41 @@ function InventoryDetails({ F }) {
   const yrKeys = yrs.map((y) => (y === y0 || y === y1 ? y + "*" : String(y)));
   const yrEm = yrs.map((y) => yrAll.filter((x) => yrOf(x) === y && (x[5] || 0) > 0).length);
   const yrLost = yrs.map((y) => yrAll.filter((x) => yrOf(x) === y && !((x[5] || 0) > 0)).length);
+  const topOut = outRows.slice(0, 2).map((r) => `${r.i.name} (${r.n} times)`);
+  // how fast each ingredient turns over in the period
+  const turnRows = F.map((i) => { const av = avgStockValue([i.id], w.a, w.b); return [i.name, av > 0 ? (consumedValue([i.id], w.a, w.b) / w.n) * 30 / av : 0, i.id]; })
+    .filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 12);
   // what running out cost each month
   const sm = bucketsFor(w.a, w.b, 31, S.agg), smUnit = bucketUnit(w.n, 31, S.agg);
   const smEm = sm.map((m) => emergencyValue(set_, m.a, m.b)), smLost = sm.map((m) => lostMargin(set_, m.a, m.b));
 
-  exp.current.stock = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Daily use (forecast)", "Days left", "Order when below", "Target stock", "Status", "Plan week 1"],
+  const findings = [
+    ["Change", `Ran out ${num(so.length)} times (${num(sp.em)} emergency buys, ${num(sp.lost)} lost sales)${soP !== null ? `, ${so.length <= soP ? soP - so.length + " fewer" : so.length - soP + " more"} than the period before` : ""}; running out cost ${peso(cost)}.`],
+    ["Cause", topOut.length ? `${topOut.join(" and ")} ran out most often.` : "No stock-outs in this period."],
+    ["Action", flagged.length ? `${flagged.length} ${flagged.length === 1 ? "ingredient needs" : "ingredients need"} attention: ${flagged.slice(0, 3).map((r) => r.i.name).join(", ")}.` : "No ingredient should run short before its next delivery."],
+  ];
+
+  exp.current.stock = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Daily use (forecast)", "Days left", "Order when below", "Target stock", "Status", "This week's plan"],
     ...tableRows.map(({ i, st }) => [i.name, Math.round(st.close), i.uom, Math.round(st.close * i.cost), i.uom === "pc" ? Math.round(st.u) : Math.round(st.u * 10) / 10,
       st.d >= 99 ? "" : Math.round(st.d), Math.round(st.below), Math.round(st.par), statusText(st), planAction(i)])];
 
+  const cnt = (f) => rows.filter(({ st }) => f(st)).length;
+  const statusItems = [["OK", cnt((st) => st.r === "good" && !st.over), "#10B981"], ["Short before delivery", cnt((st) => st.r === "warn"), "#F59E0B"], ["Out now", cnt((st) => st.r === "bad"), "#DC2626"], ["Extra stock", cnt((st) => st.r === "good" && st.over), "#3B82F6"]].filter((x) => x[1] > 0);
+  const action = (st) => (st.r === "bad" ? "Buy now" : st.r === "warn" ? "Buy a top-up before the delivery" : st.over ? "Hold back orders" : "");
   return (
     <>
-      <div className="workflow">
+      <div className="pb-head">
+        <InvKpis F={F} />
+      </div>
+      <div className="grid canvas" style={{ gridTemplateRows: tab === "risk" ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
         {tab === "status" && (
           <>
+            <div className="panel c3">
+              <div className="ph"><h2>Stock status</h2><Info t="Ingredients short before the next delivery, with extra stock, or fine." /></div>
+              <Donut counts items={statusItems} colors={statusItems.map((x) => x[2])} size="auto" center={String(rows.length)} sub="ingredients" label="Stock status" />
+            </div>
+            <CoverPanel F={F} cls="c5" />
+            <TrimPanel F={F} cls="c4" />
             <div className="panel c12">
               <div className="ph">
                 <h2>{S.invAll ? "All ingredients" : "Ingredients that need attention"}</h2>
@@ -158,11 +166,11 @@ function InventoryDetails({ F }) {
               </div>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Ingredient</th><th className="n">On hand</th><th className="n">Lasts about</th><th className="n" data-t="Expected use until an order arrives, plus safety stock. Below it, order now.">Order when below</th><th className="n" data-t="Expected use until the delivery after next, plus safety stock. An order brings the stock up to it.">Target stock</th><th className="n">Lead time</th><th data-t="The batch on hand that expires first, and how much of it is left">Expires first</th><th>Status</th><th>Plan week 1</th></tr></thead>
+                  <thead><tr><th>Ingredient</th><th className="n">On hand</th><th className="n">Lasts about</th><th className="n" data-t="Expected use until an order arrives, plus safety stock. Below it, order now.">Order when below</th><th className="n" data-t="Expected use until the delivery after next, plus safety stock. An order brings the stock up to it.">Target stock</th><th className="n">Lead time</th><th data-t="The batch on hand that expires first, and how much of it is left">Expires first</th><th>Status</th><th>This week's plan</th></tr></thead>
                   <tbody>
                     {shown.length ? shown.map(({ i, st }) => (
-                      <tr key={i.id} >
-                        <td><button type="button" className="linkbtn" onClick={() => set({ sel: i.id, itab: "risk", wi: 1 })}>{i.name}</button><small>{i.store}</small></td>
+                      <tr key={i.id} className="click" onClick={() => set({ sel: i.id, itab: "risk" })}>
+                        <td><b>{i.name}</b><small>{i.store}</small></td>
                         <td className="n">{qty(st.close, i.uom)}</td>
                         <td className="n">{st.d >= 99 ? "–" : daysWord(st.d)}</td>
                         <td className="n" data-t={`Expected use over the ${daysWord(Math.max(1, i.lead))} lead time (${qty(st.lv.mu * Math.max(1, i.lead), i.uom)}) + safety stock (${qty(st.lv.ss, i.uom)}) = ${qty(st.below, i.uom)}`}>{qty(st.below, i.uom)}</td>
@@ -189,9 +197,30 @@ function InventoryDetails({ F }) {
         )}
         {tab === "outs" && (
           <>
+            <div className="panel c4">
+              <div className="ph"><h2>How the stockouts ended</h2><span className="note-inline">chosen period</span></div>
+              {sp.all ? (
+                <>
+                  <Donut counts items={[["Emergency buy", sp.em], ["Lost sale", sp.lost]]} colors={["#1E3A8A", "#DC2626"]} size="auto" center={num(sp.all)} sub="stockouts" label="How the stockouts ended" />
+                  <NoteTip label="Emergency buy or lost sale?" t="Emergency buy: bought the same day, dish still served. Lost sale: not bought in time, dish not sold." />
+                </>
+              ) : <div className="empty">No stock-outs in this period.</div>}
+            </div>
+            <div className="panel c4">
+              <div className="ph"><h2>Year by year</h2><span className="note-inline">all years</span></div>
+              <StackCols keys={yrKeys} fmt={num} axis={num} label="Stockouts each year: emergency buys and lost sales" w={420}
+                series={[{ name: "Emergency buy (still served)", vals: yrEm, color: "#1E3A8A" }, { name: "Lost sale", vals: yrLost, color: "#DC2626" }]} />
+              <div className="legend"><span>* part year</span></div>
+            </div>
+            <div className="panel c4">
+              <div className="ph"><h2>Stockouts by ingredient</h2></div>
+              {outRows.length ? (
+                <StackH items={outRows.map((r) => [r.i.name, r.i.id])} label="Stockouts by ingredient and outcome" labelWidth={150} onRow={(id) => set({ ing: +id, sel: +id })}
+                  series={[{ name: "Emergency buy (still served)", color: "#1E3A8A", vals: outRows.map((r) => r.em) }, { name: "Lost sale", color: "#DC2626", vals: outRows.map((r) => r.lost) }]} />
+              ) : <div className="empty">No stock-outs in this period.</div>}
+            </div>
             <div className="panel c7">
-              <dl className="action-facts"><div><dt>Emergency buys</dt><dd>{num(sp.em)}</dd></div><div><dt>Lost-sale events</dt><dd>{num(sp.lost)}</dd></div></dl>
-              <div className="ph"><h2>Latest recorded events</h2>
+              <div className="ph"><h2>Latest stockouts</h2>
                 <div className="seg noprint" id="soseg">
                   <button aria-pressed={soView === "all"} onClick={() => setSoView("all")}>All</button>
                   <button aria-pressed={soView === "em"} onClick={() => setSoView("em")}>Emergency buy</button>
@@ -219,36 +248,12 @@ function InventoryDetails({ F }) {
               </div>
               <NoteTip t="Emergency buys come in whole packs; the rest goes into stock." />
             </div>
-            <details className="panel workflow-detail"><summary>Breakdown</summary><div className="grid forecast-detail">
-            <div className="panel c4">
-              <div className="ph"><h2>How the stockouts ended</h2><span className="note-inline">chosen period</span></div>
-              {sp.all ? (
-                <>
-                  <Donut counts items={[["Emergency buy", sp.em], ["Lost sale", sp.lost]]} colors={["#1E3A8A", "#DC2626"]} size="auto" center={num(sp.all)} sub="stockouts" label="How the stockouts ended" />
-                  <NoteTip label="Emergency buy or lost sale?" t="Emergency buy: bought the same day, dish still served. Lost sale: not bought in time, dish not sold." />
-                </>
-              ) : <div className="empty">No stock-outs in this period.</div>}
-            </div>
-            <div className="panel c4">
-              <div className="ph"><h2>Year by year</h2><span className="note-inline">all years</span></div>
-              <StackCols keys={yrKeys} fmt={num} axis={num} label="Stockouts each year: emergency buys and lost sales" w={420}
-                series={[{ name: "Emergency buy (still served)", vals: yrEm, color: "#1E3A8A" }, { name: "Lost sale", vals: yrLost, color: "#DC2626" }]} />
-              <div className="legend"><span>* part year</span></div>
-            </div>
-            <div className="panel c4">
-              <div className="ph"><h2>Stockouts by ingredient</h2></div>
-              {outRows.length ? (
-                <StackH items={outRows.map((r) => [r.i.name, r.i.id])} label="Stockouts by ingredient and outcome" labelWidth={150} onRow={(id) => set({ ing: +id, sel: +id })}
-                  series={[{ name: "Emergency buy (still served)", color: "#1E3A8A", vals: outRows.map((r) => r.em) }, { name: "Lost sale", color: "#DC2626", vals: outRows.map((r) => r.lost) }]} />
-              ) : <div className="empty">No stock-outs in this period.</div>}
-            </div>
             <div className="panel c5">
               <div className="ph"><h2>What stockouts cost per {smUnit}</h2>{w.n > 800 && <AggSeg S={S} set={set} />}<span className="note-inline">{peso(sp.emV)} bought + {peso(sp.lostV)} lost</span></div>
               <StackCols keys={sm.map((m) => m.label)} fmt={(v) => peso(v)} axis={kpeso} label={"Money lost to stockouts per " + smUnit + ": emergency buys and lost sales"} w={520}
                 series={[{ name: "Emergency buys (cost paid)", vals: smEm, color: "#1E3A8A" }, { name: "Lost sales (margin lost)", vals: smLost, color: "#DC2626" }]} />
               {partNote(sm) && <div className="legend"><span>{partNote(sm)}</span></div>}
             </div>
-            </div></details>
           </>
         )}
       </div>

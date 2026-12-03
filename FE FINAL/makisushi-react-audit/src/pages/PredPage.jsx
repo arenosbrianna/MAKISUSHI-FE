@@ -1,4 +1,3 @@
-import { useState } from "react";
 // Forecast: how much of each ingredient will be used. Three tabs:
 //  - Next 2 weeks: the daily forecast the purchase plan uses (14 days), with how far to trust each ingredient
 //  - Up to 1 year: the monthly forecast for budgeting and supplier planning; not used for the weekly order
@@ -7,15 +6,17 @@ import { D, N, LAST, MON, XT, BYID, dateOf, wdOf, fd, fiso, monthsFrom, demandAt
 import { peso, kpeso, num, pct, qty, sum } from "../lib/format.js";
 import { heatHex, cellOf } from "../lib/color.js";
 import { ComboChart, DivCols, HeatChart, CorrelationBar, HBars, Donut, MiniForecast } from "../components/Charts.jsx";
-import { Kpi, Kpis, Legend, Chip, Info, deltaEl, NoteTip } from "../components/ui.jsx";
+import { Kpi, Kpis, Legend, Chip, Info, TabBar, deltaEl, NoteTip } from "../components/ui.jsx";
 import { useWeather } from "../lib/weather.js";
 import { SEASONS, seasonOfIso, nextSeason, seasonImpact, HOT_DAY, RAIN_DAY} from "../lib/seasons.js";
 import { weatherRecs } from "./recommend.js";
-import { dateLabel, planDates } from "../lib/operations.js";
 import { useApp } from "../AppContext.js";
 import { MODEL_NAMES, LR_BAND } from "../lib/constants.js";
 import { UploadForecastPanel } from "./UploadPanels.jsx";
 
+const classOf = (id) => (D.upload.prof[id] && D.upload.prof[id].c) || "";
+const TABS = [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]];
+const HORIZONS = [[1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year"]];
 const mlabel = (ym) => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 // the "Not in the forecast" line of both What to expect panels, word for word the same: events the past use cannot show
 const NOT_IN = "new dishes, price changes, supplier stops or typhoon closures";
@@ -34,105 +35,173 @@ export function confidence(id) {
 
 export function PredPage({ F }) {
   const { S, set } = useApp();
-  if (S.ptab === "weather") return <DemandPatterns />;
-  if (S.ptab === "year") return <YearAhead F={F} S={S} set={set} />;
-  return <NextTwoWeeks F={F} />;
+  const tab = TABS.some((t) => t[0] === S.ptab) ? S.ptab : "forecast";
+  const tabbar = <TabBar id="ptabs" list={TABS} value={tab} onChange={(v) => set({ ptab: v })} />;
+  if (tab === "weather") return <><div className="pb-head">{tabbar}</div><div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div></>;
+  if (tab === "year") return <YearAhead F={F} S={S} set={set} tabbar={tabbar} />;
+  if (tab === "byIng") return <ByIngredient F={F} tabbar={tabbar} />;
+  return <NextTwoWeeks F={F} tabbar={tabbar} />;
 }
 
-function NextTwoWeeks({ F }) {
-  const { S, set, goto } = useApp();
-  const [search, setSearch] = useState("");
-  const selected = BYID[S.ing];
-  const ids = selected ? [selected.id] : F.map((i) => i.id);
-  const options = F.filter((i) => i.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const E = D.engine, dates = D.fdates.slice(0, 14);
-  const cost = (id) => selected ? 1 : BYID[id].cost;
-  const fmt = (n) => selected ? qty(n, selected.uom) : peso(n);
-  const axis = selected ? num : kpeso;
-  const history = Math.min(28, LAST + 1);
-  const recent = Array.from({ length: history }, (_, j) => LAST - history + 1 + j);
-  const actual = recent.map((day) => sum(ids.map((id) => demandAt(id, day) * cost(id))));
-  const projected = dates.map((_, j) => sum(ids.map((id) => (D.fcRaw[id].y[j] || 0) * cost(id))));
-  const total = sum(projected);
-  const range = dates.length ? fcRange(ids, dates.length) : null;
-  const observedFit = ids.map((id) => D.perm?.[id]?.[E.model]?.[0]).filter(Number.isFinite);
-  const error = selected ? observedFit[0] : E.wmape;
-  return <div className="workflow">
-    <section className="panel workflow-card">
-      <div className="workflow-field">
-        <label>Find ingredient <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-        <label>Ingredient <select aria-label="Forecast ingredient" value={S.ing || ""} onChange={(e) => set({ ing: +e.target.value || 0 })}>
-          <option value="">All ingredients</option>
-          {selected && !options.some((i) => i.id === selected.id) && <option value={selected.id}>{selected.name}</option>}
-          {options.map((i) => <option value={i.id} key={i.id}>{i.name}</option>)}
-        </select></label>
-        {selected && <button className="linkbtn" onClick={() => goto("inv", { itab: "risk", sel: selected.id, wi: 1 })}>Check stock risk</button>}
+function NextTwoWeeks({ F, tabbar }) {
+  const { up, set } = useApp();
+  const E = D.engine, ids = F.map((i) => i.id), single = F.length === 1;
+  const f = (v) => (single ? qty(v, F[0].uom) : peso(v));
+  const c = (id) => (single ? 1 : BYID[id].cost);
+  const nF = D.fdates.length, n14 = Math.min(14, nF);
+  const fy = D.fdates.map((_, k) => sum(ids.map((id) => D.fcRaw[id].y[k] * c(id))));
+  const next7 = sum(fy.slice(0, 7)), next14 = sum(fy.slice(0, n14));
+  // the same number of days before today, to compare the 14 days of the plan with
+  const lastN = sum(ids.map((id) => { let v = 0; for (let i = LAST - n14 + 1; i <= LAST; i++) v += demandAt(id, i) * c(id); return v; }));
+
+  const fmarks = [];
+  D.fdates.forEach((_, k) => { const fl = D.ext.ff[k] || 0; if (fl & 2) fmarks.push([k, "Payday"]); else if (fl & 1) fmarks.push([k, "Holiday"]); });
+  // the last 28 days of use, then the forecast (both in used amounts)
+  const HD = 28;
+  const hist = Array.from({ length: HD }, (_, k) => sum(ids.map((id) => demandAt(id, LAST - HD + 1 + k) * c(id))));
+  const histX = [...Array.from({ length: HD }, (_, k) => fd(LAST - HD + 1 + k)), ...D.fdates.map(fiso)];
+  const histAct = [...hist, ...Array(nF).fill(null)];
+  const histFc = [...Array(HD).fill(null), ...fy];
+  // the likely range: for one ingredient, the model's own 80% interval; for a total of several, the measured range of the past year
+  // (the model's intervals of single ingredients cannot simply be added)
+  const r1 = single ? null : fcRange(ids, 1), r7 = fcRange(ids, 7), r14 = fcRange(ids, 14);
+  const histLo = [...hist, ...D.fdates.map((_, k) => (r1 ? fy[k] * r1.lo : sum(ids.map((id) => D.fcRaw[id].lo[k] * c(id)))))];
+  const histHi = [...hist, ...D.fdates.map((_, k) => (r1 ? fy[k] * r1.hi : sum(ids.map((id) => D.fcRaw[id].hi[k] * c(id)))))];
+  const rng = (v, r) => (r ? `${f(rnd(v * r.lo))}–${f(rnd(v * r.hi))}` : "–");
+  const rnd = (v) => (single ? v : Math.round(v / 100) * 100);
+  const histMarks = [[HD - 1, "Today"], ...fmarks.map(([k, l]) => [k + HD, l])];
+
+  // per ingredient: expected use, the range, and how far to trust it
+  const rows = F.map((i) => {
+    const y = D.fcRaw[i.id].y, lo = D.fcRaw[i.id].lo, hi = D.fcRaw[i.id].hi;
+    return { i, d7: sum(y.slice(0, 7)), d14: sum(y.slice(0, n14)), lo: sum(lo.slice(0, n14)), hi: sum(hi.slice(0, n14)), conf: confidence(i.id) };
+  }).filter((r) => r.d14 > 0).sort((a, b) => b.d14 * b.i.cost - a.d14 * a.i.cost);
+  const low = rows.filter((r) => r.conf.cls === "bad");
+
+  // the average weekly miss over the past year
+  const ev = F.map((i) => D.perm && D.perm[i.id]).filter(Boolean);
+  const wmapeOf = (m) => {
+    let a = 0, b = 0;
+    F.forEach((i) => { const p = D.perm && D.perm[i.id] && D.perm[i.id][m], t = D.btd[i.id]; if (!p || p[0] === undefined || !t) return; const w = sum(t.a) * yieldOf(i.id) * i.cost; a += p[0] * w; b += w; });
+    return b > 0 ? a / b : null;
+  };
+  const avg = wmapeOf;
+  const wm = avg(E.model), wn = avg("SNAIVE");
+
+  // the same chart for one storage type (chilled or frozen)
+  const sub = (list) => {
+    const cc = (id) => (single ? 1 : BYID[id].cost);
+    const h = Array.from({ length: HD }, (_, k) => sum(list.map((id) => demandAt(id, LAST - HD + 1 + k) * cc(id))));
+    const y = D.fdates.map((_, k) => sum(list.map((id) => D.fcRaw[id].y[k] * cc(id))));
+    return {
+      act: [...h, ...Array(nF).fill(null)], fc: [...Array(HD).fill(null), ...y],
+      lo: [...h, ...D.fdates.map((_, k) => sum(list.map((id) => D.fcRaw[id].lo[k] * cc(id))))],
+      hi: [...h, ...D.fdates.map((_, k) => sum(list.map((id) => D.fcRaw[id].hi[k] * cc(id))))],
+    };
+  };
+  const bySup = {};
+  rows.forEach((r) => { const n = r.i.supname || "Other"; bySup[n] = (bySup[n] || 0) + r.d14 * r.i.cost; });
+  const confCount = { High: 0, Medium: 0, Low: 0 };
+  rows.forEach((r) => { const l = confidence(r.i.id).label; if (confCount[l] !== undefined) confCount[l]++; });
+  const confItems = [["High", confCount.High, "#10B981"], ["Medium", confCount.Medium, "#F59E0B"], ["Low", confCount.Low, "#DC2626"]].filter((x) => x[1] > 0);
+  const supItems = Object.entries(bySup).sort((x, y) => y[1] - x[1]), supTotal = sum(supItems.map((x) => x[1]));
+  const stores = ["chilled", "frozen"].map((st) => [st, ids.filter((id) => BYID[id].store === st)]).filter(([, l]) => l.length);
+  const topRows = rows.slice(0, 8).map((r) => [r.i.name, single ? r.d14 : r.d14 * r.i.cost, r.i.id]);
+  const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? "likely " + (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
+
+  // the forecast as a four-part message a manager can act on: what is expected, how far it can be off,
+  // what the data does not hold, and what to do if the week goes outside it
+  const miss = typeof wm === "number" && wm > 0 ? wm : 0.24;
+  const recs = [];
+  // the same four-line form as Up to 1 year: Expected (with the change in pesos or kg), Range ("likely X to Y", as on the cards),
+  // Not in the forecast, and one line for the tab (here the backup plan)
+  const dN = aboutQ(Math.abs(next14 - lastN), single);
+  recs.push({ k: "Expected", t: `${f(next14)} in the next ${n14} days, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
+  recs.push({ k: "Range", t: r14 ? `likely ${f(rnd(next14 * r14.lo))} to ${f(rnd(next14 * r14.hi))} in the next ${n14} days${low.length ? "; hard to forecast: " + low.slice(0, 3).map((r) => r.i.name.replace(/ \(.*\)$/, "")).join(", ") : ""}` : "not enough past weeks to measure it" });
+  recs.push({ k: "Not in the forecast", t: NOT_IN });
+  recs.push({ k: "Backup plan", t: `if use runs high, buy chilled items the same day at the grocery; test frozen items at +40% on Running out` });
+
+  const lineOf = (d, color) => [{ vals: d.act, color: "var(--accent)", name: "What was used", fmt: f }, { vals: d.fc, lo: d.lo, hi: d.hi, color, name: "Forecast", fmt: f }];
+  return (
+    <>
+      <div className="pb-head">
+        <Kpis>
+          <Kpi label="Next 7 days" value={f(next7)} delta={<span className="t-flat">likely {rng(next7, r7)}</span>}
+            info={`Actual use was in this range in ${r7 ? r7.inside : "–"} of ${r7 ? r7.n : "–"} weeks over the past year.`} />
+          <Kpi label={`Next ${n14} days`} value={f(next14)} delta={<span className="t-flat">likely {rng(next14, r14)}</span>}
+            info={`The 14 days the plan covers. Actual use was in this range in ${r14 ? r14.inside : "–"} of ${r14 ? r14.n : "–"} periods over the past year.`} />
+          <Kpi act={{ page: "pred", tab: "byIng", hint: "By ingredient" }} label="Hard to forecast" value={`${low.length} of ${rows.length}`} delta={<span className="t-flat">low confidence: keep a bigger cushion</span>}
+            info="Weekly forecast missed by over 40% in the past year. Keep a bigger cushion for these." />
+          {wm !== null && <Kpi label="Forecast error" value={pct(wm, 1)} delta={<span className="t-flat">average miss per week, past year</span>}
+            info={`A week forecast at ₱10,000 was off by about ${peso(10000 * wm)} either way.`} />}
+        </Kpis>
+        {tabbar}
       </div>
-      {dates.length ? <>
-        <h2>{fmt(total)} expected use</h2>
-        <p className="note">{dateLabel(dates[0])} to {dateLabel(dates.at(-1))} · {selected ? selected.name : "Estimated ingredient use at standard cost"}</p>
-        {range && <p className="note">Backtest range {fmt(total * range.lo)} to {fmt(total * range.hi)}. Actual use fell within this range of the forecast in {range.inside} of {range.n} comparable periods.</p>}
-        <ComboChart x={[...recent.map((day) => fd(day)), ...dates.map(fiso)]} h={260} yfmt={axis}
-          marks={[[history - 1, "Inventory snapshot"]]}
-          lines={[
-            { name: "Recorded use", vals: [...actual, ...dates.map(() => null)], color: "var(--accent)", fmt },
-            { name: "Projected use", vals: [...recent.map(() => null), ...projected], color: "var(--warn)", fmt, dash: true },
-          ]} />
-        <Legend items={[["Recorded use", "var(--accent)"], ["Projected use", "var(--warn)"]]} />
-      </> : <p className="note">No dated forecast is available.</p>}
-    </section>
-    <details className="panel workflow-detail"><summary>Forecast details</summary>
-      <dl className="action-facts">
-        <div><dt>Model</dt><dd>{MODEL_NAMES[E.model] || E.model || "Unavailable"}</dd></div>
-        <div><dt>Fit through</dt><dd>{dateLabel(E.train_end)}</dd></div>
-        <div><dt>WMAPE on the backtest</dt><dd>{Number.isFinite(error) ? pct(error, 1) : "Unavailable"}</dd></div>
-        <div><dt>Backtest period</dt><dd>{E.test || "Unavailable"}</dd></div>
-      </dl>
-      <p className="note">WMAPE is absolute forecast error divided by recorded use in the evaluation. The all-ingredient figure averages the ingredient results. The chart shows model quantities before purchase-pack rounding.</p>
-    </details>
-  </div>;
+      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+        <div className="panel c8">
+          <div className="ph"><h2>Forecast of total use{single ? " · " + F[0].name : " (₱)"}</h2>
+            <Info t="Shaded band: where use falls 4 times in 5. Dotted lines: paydays and holidays." /></div>
+          <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
+          <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], ["Likely range", "var(--warn)"]]} />
+        </div>
+        <div className="panel c4">
+          <div className="ph"><h2>What to expect</h2><Info t="Likely: where two weeks' use fell 8 times in 10 over the past year." /></div>
+          <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
+        </div>
+        {up && <UploadForecastPanel up={up} />}
+        <div className="panel c8">
+          <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t="Most use in the next 14 days, with each forecast's likely range. Click one to focus on it." /></div>
+          <HBars items={topRows} fmt={single ? (v) => qty(v, F[0].uom) : (v) => peso(v)} axis={single ? num : kpeso} click onRow={(id) => set({ sel: +id, ing: +id })}
+            notes={topRows.map((r) => confNote(r[2]))} label="Biggest expected use" labelWidth={130} />
+        </div>
+        <div className="panel c4">
+          <div className="ph"><h2>By supplier, next {n14} days</h2></div>
+          <HBars fill items={supItems.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (supTotal ? (v / supTotal * 100).toFixed(0) : 0) + "%"} axis={kpeso} labelWidth={110} label="Expected use by supplier" />
+        </div>
+      </div>
+    </>
+  );
 }
 
-function DemandPatterns() {
-  const { S, set } = useApp();
-  const [comparison, setComparison] = useState("week");
-  const [showDetails, setShowDetails] = useState(false);
-  const years = S.wyear ? Number(S.wyear) : null;
-  const daySales = new Map();
-  D.sales.forEach(([day, , , value]) => {
-    if (!years || dateOf(day).getUTCFullYear() === years) daySales.set(day, (daySales.get(day) || 0) + value);
-  });
-  const groups = comparison === "week" ? ["Weekdays", "Weekends"] : ["Regular days", "Holidays"];
-  const values = [[], []];
-  for (const [day, value] of daySales) {
-    const second = comparison === "week" ? wdOf(day) >= 5 : Boolean(D.ext.f[day] & 1);
-    values[Number(second)].push(value);
-  }
-  const averages = values.map((group) => group.length ? sum(group) / group.length : null);
-  return <div className="workflow">
-    <section className="panel workflow-card">
-      <h2>Historical patterns</h2>
-      <label className="workflow-field">Comparison <select aria-label="Comparison" value={comparison} onChange={(e) => setComparison(e.target.value)}>
-        <option value="week">Weekday versus weekend</option><option value="holiday">Regular days versus holidays</option>
-      </select></label>
-      <p className="note">Average net sales per day with recorded sales · {years || "All recorded years"}</p>
-      <ComboChart x={groups.map((g, i) => `${g} · ${values[i].length} days`)} h={225} yfmt={kpeso}
-        bars={[{ vals: averages, name: "Average daily net sales", color: "var(--accent)", fmt: peso }]} />
-    </section>
-    <details className="panel workflow-detail" onToggle={(e) => setShowDetails(e.currentTarget.open)}><summary>Weather and calendar details</summary>
-      {showDetails && <div className="grid forecast-detail"><WeatherPanels S={S} set={set} /></div>}
-    </details>
-  </div>;
+// Expected use by ingredient: the table of the next 7 and 14 days, the likely range and how far to trust each forecast
+function ByIngredient({ F }) {
+  const { set } = useApp();
+  const n14 = Math.min(14, D.fdates.length), HIST = 21;
+  const x = [...Array.from({ length: HIST }, (_, k) => fd(LAST - HIST + 1 + k)), ...D.fdates.slice(0, n14).map(fiso)];
+  const rows = F.map((i) => {
+    const f = D.fcRaw[i.id], pad = (arr) => [...Array(HIST).fill(null), ...arr];
+    const act = [...Array.from({ length: HIST }, (_, k) => demandAt(i.id, LAST - HIST + 1 + k)), ...Array(n14).fill(null)];
+    const fcv = pad(f.y.slice(0, n14)), lo = pad(f.lo.slice(0, n14)), hi = pad(f.hi.slice(0, n14));
+    fcv[HIST - 1] = act[HIST - 1]; lo[HIST - 1] = act[HIST - 1]; hi[HIST - 1] = act[HIST - 1];   // the forecast starts where the use ends
+    return { i, act, fc: fcv, lo, hi, d7: sum(f.y.slice(0, 7)), d14: sum(f.y.slice(0, n14)), conf: confidence(i.id) };
+  }).filter((r) => r.d14 > 0).sort((p, q) => q.d14 * q.i.cost - p.d14 * p.i.cost);
+  return (
+    <div className="grid canvas">
+      <div className="panel c12">
+        <div className="ph"><h2>Expected use by ingredient: last 3 weeks and next {n14} days</h2></div>
+        <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
+          {rows.length ? rows.map((r) => (
+            <button key={r.i.id} type="button" className="fcard" data-t={"Likely range over " + n14 + " days"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
+              <span className="fc-h"><b title={r.i.name}>{r.i.name.replace(/ \(.*\)$/, "")}</b><Chip cls={r.conf.cls}>{r.conf.label}</Chip></span>
+              <span className="fc-c"><MiniForecast x={x} act={r.act} fc={r.fc} lo={r.lo} hi={r.hi} todayIdx={HIST - 1} fmt={(v) => qty(v, r.i.uom)} /></span>
+              <span className="fc-f"><span>{n14} days <b>{qty(r.d14, r.i.uom)}</b></span><span>{(() => { const g = fcRange([r.i.id], 14); return g ? "likely " + qty(r.d14 * g.lo, r.i.uom).replace(/ (g|kg|pcs?)$/, "") + "–" + qty(r.d14 * g.hi, r.i.uom) : ""; })()}</span></span>
+            </button>
+          )) : <div className="empty">No forecast for these ingredients.</div>}
+        </div>
+        <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Likely range</span><span data-t="Weekly error up to 25% (High), 25 to 40% (Medium), above 40% (Low)">High / Medium / Low = forecast reliability</span></div>
+      </div>
+    </div>
+  );
 }
 
 // The monthly forecast for the next 1 to 12 months: for budgeting and supplier planning. The weekly order uses the 14-day forecast.
-function YearAhead({ F, S, set }) {
+function YearAhead({ F, S, set, tabbar }) {
   const L = D.longRange;
   // the months the forecast is read over: two sliders choose the first and the last of the 12 forecast months
   const m0 = Math.max(0, Math.min(11, S.lr0 === undefined ? 0 : S.lr0)), m1 = Math.max(m0, Math.min(11, S.lr1 === undefined ? 11 : S.lr1));
   const nH = m1 + 1, cnt = m1 - m0 + 1;
   if (!L) {
-    return <><div className="grid canvas"><div className="panel c12 empty">The 12-month forecast is not loaded. Run scripts/build_long_range.py and restart the server.</div></div></>;
+    return <><div className="pb-head">{tabbar}</div><div className="grid canvas"><div className="panel c12 empty">The 12-month forecast is not loaded. Run scripts/build_long_range.py and restart the server.</div></div></>;
   }
   const ids = F.map((i) => i.id), single = F.length === 1;
   const band = F.length === LR_BAND.n;   // the range was measured for the 20 perishables together
@@ -149,13 +218,18 @@ function YearAhead({ F, S, set }) {
   const past = monthsFrom(Math.max(0, LAST - 400), LAST, true).slice(-12);
   const act = past.map((m) => (single ? sum(Array.from({ length: m.b - m.a + 1 }, (_, k) => demandAt(F[0].id, m.a + k))) : demandValue(ids, m.a, m.b)));
   const pl = (m) => m.label.slice(0, 3) + " 20" + m.label.slice(-2);
-  const x = [...past.map(pl), ...L.months.slice(0, nH).map((m, k) => mlabel(m) + (k === 0 && part0 ? " (partial)" : ""))];
-  // Keep the projected quantity for the covered days of a partial month.
-  const fcShown = fc.slice(0, nH);
+  const x = [...past.map(pl), ...L.months.slice(0, nH).map(mlabel)];
+  // the first forecast month is part of a month (it starts on the origin date): scale it to a full month so the line does not dip
+  const dim = new Date(Date.UTC(+L.origin.slice(0, 4), +L.origin.slice(5, 7), 0)).getUTCDate(), od = +L.origin.slice(8, 10);
+  const fcShown = fc.slice(0, nH).map((v, k) => (k === 0 && part0 ? (v * dim) / (dim - od + 1) : v));
   const actLine = [...act, ...Array(nH).fill(null)];
-  const fcLine = [...act.map(() => null), ...fcShown];
+  const fcLine = [...Array(act.length - 1).fill(null), act[act.length - 1], ...fcShown];
+  const vals = [...act, ...fc.slice(0, nH)];
+  const colors = vals.map((_, k) => (k < act.length ? "var(--accent)" : k === act.length && part0 ? "#F6C28B" : "var(--warn)"));
   const errKey = [1, 3, 6, 12].find((k) => k >= nH) || 12, err = L.error_by_horizon_months[String(errKey)];
-  const total = sum(fc.slice(m0, nH));
+  const total = sum(fc.slice(m0, nH)), t1 = fc[0], t3 = sum(fc.slice(0, 3)), t12 = sum(fc);
+  // a total as a likely range: the forecast plus or minus the typical error of each ingredient's total at that horizon (past year)
+  const yr = (v, h) => { const e = L.error_by_horizon_months[h]; return single ? qty(v * (1 - e), F[0].uom).replace(/ (g|kg|pcs?)$/, "") + "–" + qty(v * (1 + e), F[0].uom) : kpeso(v * (1 - e)) + "–" + kpeso(v * (1 + e)).slice(1); };
   // change against the same months a year earlier, leaving out a first month that is only part of a month
   const from = Math.max(m0, part0 ? 1 : 0);
   const cmpF = sum(fc.slice(from, nH)), cmpA = sum(act.slice(from, nH));
@@ -184,8 +258,16 @@ function YearAhead({ F, S, set }) {
 
   return (
     <>
-      <div className="workflow">
-        <section className="panel workflow-card">
+      <div className="pb-head">
+        <Kpis>
+          <Kpi label="Next month" value={f(t1)} delta={<span className="t-flat">likely {yr(t1, "1")}</span>} info={`From ${originTxt}. Range: the typical error one month ahead, ${pct(L.error_by_horizon_months["1"], 1)}.`} />
+          <Kpi label="Next 3 months" value={f(t3)} delta={<span className="t-flat">likely {yr(t3, "3")}</span>} info={`Range: the typical error three months ahead, ${pct(L.error_by_horizon_months["3"], 1)}.`} />
+          <Kpi label="Next 12 months" value={f(t12)} delta={<span className="t-flat">likely {yr(t12, "12")}</span>} info={`Range: the typical error twelve months ahead, ${pct(L.error_by_horizon_months["12"], 1)}.`} />
+        </Kpis>
+        {tabbar}
+      </div>
+      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+        <div className="panel c8">
           <div className="ph">
             <h2>Monthly use: last 12 months and forecast to {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
             <div className="rangepick noprint">
@@ -193,18 +275,15 @@ function YearAhead({ F, S, set }) {
               <label>To <b>{mlabel(L.months[m1])}</b><input type="range" min={0} max={11} step={1} value={m1} aria-label="Last month" onChange={(e) => { const v = +e.target.value; set({ lr1: v, lr0: Math.min(v, m0) }); }} /></label>
             </div>
           </div>
-          <ComboChart x={x} h={200} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={part0 ? [[act.length, "Partial month"]] : []} shade={m0 > 0 || m1 < 11 ? [act.length + m0, act.length + m1, ""] : undefined}
+          <ComboChart x={x} h={200} yfmt={(q) => (single ? num(q) : kpeso(q))} shade={m0 > 0 || m1 < 11 ? [act.length + m0, act.length + m1, ""] : undefined}
             lines={[{ vals: actLine, color: "var(--accent)", name: "What was used", fmt: f, w: 2.4 },
               band ? { vals: fcLine, lo: fcLine.map((v, k) => (v === null ? null : k < act.length ? v : v * LR_BAND.lo)), hi: fcLine.map((v, k) => (v === null ? null : k < act.length ? v : v * LR_BAND.hi)), color: "var(--warn)", name: "Forecast", fmt: f, w: 2.4, dash: true }
                 : { vals: fcLine, color: "var(--warn)", name: "Forecast", fmt: f, w: 2.4, dash: true }]} />
           <Legend items={[["What was used", "var(--accent)"], ["Forecast", "var(--warn)"], ...(band ? [["Likely range (±9%)", "#F6C28B"]] : [])]} />
-        </section>
-        <details className="panel workflow-detail">
-          <summary>Monthly tables, method and accuracy</summary>
           {band ? <NoteTip label="How the range was measured" t={`Forecasts made in Sep 2024 and Sep 2025 were within 9% of actual use in ${LR_BAND.inside} of ${LR_BAND.of} months.`} />
             : <NoteTip label="Why there is no range here" t={`The ±9% range holds for all ${LR_BAND.n} ingredients together. Clear the filters to see it.`} />}
-          <p className="note">Monthly budget outlook at standard cost for all ingredients, or in physical units for a selected ingredient. Expected typical error for this horizon: {pct(err, 1)}.</p>
-          <div className="grid forecast-detail">
+          <NoteTip t={"Each ingredient's total is typically within " + pct(err, 1) + " of actual use this far ahead."} />
+        </div>
         <div className="panel c4">
           <div className="ph"><h2>What to expect</h2><Info t="Likely: as close as past forecasts this far ahead usually came." /></div>
           <ul className="insights">{findings.map(([h, t], k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{h}:</b> {t}</span></li>)}</ul>
@@ -246,8 +325,8 @@ function YearAhead({ F, S, set }) {
               </tbody>
             </table>
           </div>
+          <NoteTip t="Sales have been level since 2023, so the forecast is flat. Up to one year ahead only." />
         </div>
-        </div></details>
       </div>
     </>
   );
@@ -265,7 +344,8 @@ const liftColor = (v) => (v === null || v === undefined ? "#F8FAFC" : Math.abs(v
 function LiveWeatherPanel({ wx, error, loading }) {
   const cur = seasonOfIso(wx ? wx.today : new Date().toISOString().slice(0, 10));
   if (loading) return <div className="panel c7 empty">Loading the weather from Open-Meteo…</div>;
-  if (!wx?.now || !wx.days?.length) return <div className="panel c7"><div className="ph"><h2>Weather now and ahead</h2></div><div className="empty">The weather service could not be reached{error ? ": " + error : ""}.</div></div>;
+  if (!wx) return <div className="panel c7"><div className="ph"><h2>Weather now and ahead</h2></div><div className="empty">The weather service could not be reached{error ? ": " + error : ""}.</div></div>;
+  const days = wx.days.filter((d, k) => k >= 5);      // the last 2 days, today and the next 16
   const next7 = wx.days.filter((d) => d.date > wx.today).slice(0, 7);
   const hotN = next7.filter((d) => d.hi != null && d.hi >= HOT_DAY).length;
   const recs = []; weatherRecs(wx, (r) => recs.push(r));
@@ -273,7 +353,7 @@ function LiveWeatherPanel({ wx, error, loading }) {
     <div className="panel c7">
       <div className="ph">
         <h2>{wx.mode === "asof" ? `Weather, ${fiso(wx.today)} and the 14 days of the plan` : "Weather now and the next 14 days"} · {wx.location}</h2>
-        <span className="wx-now">{wx.mode === "asof" ? fiso(wx.today) + " at 2 pm: " : ""}<b>{wx.now.temp == null ? "—" : Math.round(wx.now.temp)} °C</b>{wx.mode === "asof" ? "" : " now"} · feels <b>{wx.now.feels == null ? "—" : Math.round(wx.now.feels)} °C</b> · humidity <b>{wx.now.humidity == null ? "—" : Math.round(wx.now.humidity)}%</b></span>
+        <span className="wx-now">{wx.mode === "asof" ? fiso(wx.today) + " at 2 pm: " : ""}<b>{Math.round(wx.now.temp)} °C</b>{wx.mode === "asof" ? "" : " now"} · feels <b>{Math.round(wx.now.feels)} °C</b> · humidity <b>{Math.round(wx.now.humidity)}%</b></span>
         <Info t={(wx.mode === "asof" ? "Open-Meteo weather on the data's dates, Quezon City." : "Open-Meteo forecast, Quezon City, updated " + new Date(wx.fetched_at).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" }) + ".") + " Feels-like °C at 2 pm, coloured by PAGASA heat class."} />
       </div>
       <div className="seasonbar">
@@ -366,7 +446,6 @@ function WeatherPanels({ S, set }) {
 
   return (
     <>
-      <div className="plan-status"><span>Quezon City weather and calendar are shown for context. The active forecast is built from the ingredient demand series.</span></div>
       <LiveWeatherPanel wx={wx} error={error} loading={loading} />
       <ImpactPanel from={S.wyear ? wa : undefined} to={S.wyear ? wb : undefined} />
       <div className="panel c4">

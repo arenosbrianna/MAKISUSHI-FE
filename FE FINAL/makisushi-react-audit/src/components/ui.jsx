@@ -100,7 +100,8 @@ export function Kpi({ label, value, delta, goto, onGo, spark, sparkColor, icon, 
   const go = act ? () => {
     const p = { ...(act.patch || {}) };
     if (act.tab && SUBTABS[act.page]) p[SUBTABS[act.page].key] = act.tab;
-    app.goto(act.page, p);
+    if (Object.keys(p).length) app.set(p);
+    app.goto(act.page);
   } : goto && onGo ? () => onGo(goto) : null;
   const tip = act ? "Click: " + act.hint : "";
   // the words around the badge (what the number is against), shown under the number

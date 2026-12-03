@@ -5,7 +5,6 @@ import { peso, num, pct, qty, daysTxt, daysWord, sum } from "../lib/format.js";
 import { ComboChart, HBars } from "../components/Charts.jsx";
 import { MeterBar, Legend, Info, NoteTip } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
-import { dateLabel, planDates } from "../lib/operations.js";
 import { riskRunOut } from "./riskCalc.js";
 
 // days of stock against the wait for the next delivery, for every ingredient: the ones with the least cover first
@@ -51,8 +50,7 @@ export function TrimPanel({ F, cls = "c5" }) {
 // Running-out outlook for one ingredient with the what-if buttons, and its week-by-week table beside it
 export function RiskPanels({ F }) {
   const { S, set } = useApp();
-  const ids = F.map((i) => i.id);
-  const { historical } = planDates();
+  const ids = F.map((i) => i.id), fdays = D.fdates.length;
   const sel = BYID[S.sel] && ids.includes(S.sel) ? BYID[S.sel] : F[0];
 
   let outlook = <div className="empty">Pick an ingredient to see its stock outlook.</div>;
@@ -62,18 +60,15 @@ export function RiskPanels({ F }) {
     outlook = (
       <>
         {mk ? (
-          <div className="banner good"><span><b>{sel.name}</b> · The projection assumes fresh market purchases cover any daily shortfall.</span></div>
-        ) : out.covered >= 0 ? (
-          <div className="banner warn"><span><b>{sel.name}</b> · Projected shortage of <b>{qty(out.path.short[out.covered], sel.uom)}</b> on <b>{dateLabel(D.fdates[out.covered])}</b>.
-            {" "}Usable stock {qty(out.path.usable[out.covered], sel.uom)} against {qty(out.path.use[out.covered], sel.uom)} of expected use.
-            {out.path.waste[out.covered] > 0 && ` ${qty(out.path.waste[out.covered], sel.uom)} expires before use.`}
-            {out.firstArr ? ` Next expected delivery ${dateLabel(out.firstArr[3])}.` : " No delivery is scheduled."}
-            {S.wi !== 1 ? " Stress-test result at the selected demand level." : historical ? " See the dated prep list for the first forecast day." : " Verify usable stock before arranging a top-up."}
-          </span></div>
-        ) : out.runOut >= 0 ? (
-          <div className="banner good"><span><b>{sel.name}</b> · The saved deliveries cover forecast use. Without them, a shortage would start on {dateLabel(D.fdates[out.runOut])}.</span></div>
+          <div className="banner good">✔ <span><b>{sel.name}</b> is bought fresh each day at the market (about {qty(sum(out.path.use) / nD, sel.uom)} a day), so it does not run out; the columns are the stock already on hand.</span></div>
+        ) : out.runOut < 0 ? (
+          <div className="banner good">✔ <span><b>{sel.name}</b> has enough stock for the next {nD} days.</span></div>
+        ) : out.covered < 0 ? (
+          <div className="banner warn">⚠ <span><b>{sel.name}</b> would run out on <b>{xsF[out.runOut]}</b> without a new order. Order <b>{out.plan1 && out.plan1.qty ? qty(out.plan1.qty, sel.uom) : "per the list"}</b>{out.firstArr ? ", arriving " + fiso(out.firstArr[3]) : ""}, and stock stays above zero.</span></div>
+        ) : out.covered < Math.max(1, sel.lead || 0) && out.path.short.slice(Math.max(1, sel.lead || 0)).every((u) => u <= 1e-6) ? (
+          <div className="banner warn">⚠ <span><b>{sel.name}</b> is short on <b>{xsF[out.covered]}</b>, before the first order can arrive{out.firstArr ? " on " + fiso(out.firstArr[3]) : ""}: top it up today ({qty(sum(out.path.short), sel.uom)}, see Daily prep). From then on the planned orders cover the use{out.withp[nD - 1] > out.withp[0] + 1e-6 ? " and rebuild the stock toward its target of " + qty(lv.target, sel.uom) : ""}.</span></div>
         ) : (
-          <div className="banner good"><span><b>{sel.name}</b> · No shortage projected through {dateLabel(D.fdates[nD - 1])}. {out.firstArr ? `Next expected delivery ${dateLabel(out.firstArr[3])}.` : "No delivery is scheduled."}</span></div>
+          <div className="banner bad"><span><b>{sel.name}</b> runs out on <b>{xsF[out.covered]}</b> even with the planned orders. Add an order or an early top-up.</span></div>
         )}
         {/* one column a day: the stock left at the end of the day with the planned orders; the text above a column is the delivery
             that arrives that day, or the amount that is short. Blue: enough; amber: below the order level; red text: not covered. */}
@@ -94,26 +89,23 @@ export function RiskPanels({ F }) {
   return (
     <>
       <div className="panel c8">
-        <div className="ph"><h2>Projected stock by date</h2><Info t="Stock left at the end of each day if the plan is followed: yesterday's stock, minus forecast use, plus deliveries. Oldest batches are used first." /></div>
+        <div className="ph"><h2>Stock in the next {sel ? riskRunOut(sel, S.wi).withp.length : D.fdates.length} days</h2><Info t="Stock left at the end of each day if the plan is followed: yesterday's stock, minus forecast use, plus deliveries. Oldest batches are used first." /></div>
         <div className="risk-ctl">
           <label>Ingredient
-            <select id="selIng" aria-label="Ingredient" value={sel ? sel.id : ""} onChange={(e) => set({ sel: +e.target.value })}>
+            <select id="selIng" value={sel ? sel.id : ""} onChange={(e) => set({ sel: +e.target.value })}>
               {F.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
           </label>
-        </div>
-        {outlook}
-      </div>
-      {sel && <details className="panel workflow-detail"><summary>Simulate demand</summary>
           <div className="wi-group">
-            <span className="t-flat">Use vs forecast · saved orders held constant</span> <Info t="Redraws the stock if use is lower or higher than forecast, with the same orders. −20%: a slow week. +20%: a busy week. +40%: an unusual rush." />
+            <span className="t-flat">Use vs forecast</span> <Info t="Redraws the stock if use is lower or higher than forecast, with the same orders. −20%: a slow week. +20%: a busy week. +40%: an unusual rush." />
             <div className="seg" id="wiseg">
               {options.map(([v, l]) => <button key={v} data-wi={v} aria-pressed={S.wi === v} onClick={() => set({ wi: v })}>{l}</button>)}
             </div>
           </div>
-
-        <WeekTable sel={sel} />
-      </details>}
+        </div>
+        {outlook}
+      </div>
+      {sel ? <WeekTable sel={sel} /> : <div className="panel c4 empty">Pick an ingredient.</div>}
     </>
   );
 }
@@ -122,16 +114,17 @@ export function RiskPanels({ F }) {
 function WeekTable({ sel }) {
   const { S } = useApp();
   const pth = riskRunOut(sel, S.wi || 1).path, L = Math.max(0, sel.lead || 0), n = pth.stock.length;
-  const wk1 = D.fdates[L];
+  const wk1 = LAST + 1 + L;
+  // a plan week starts on the day its first order can arrive (today + the lead time); the days before that get their own
+  // column, so the table covers the same days as the chart and a shortfall before the first delivery shows in both
+  // a column heading as a date range: "11–17 Sep", or "28 Sep–4 Oct" across two months
+  const rng = (a, b) => (fd(a).split(" ")[1] === fd(b).split(" ")[1] ? fd(a).split(" ")[0] + "–" + fd(b) : fd(a) + "–" + fd(b));
   const span = (k0, k1, head) => {
     const part = (arr) => sum(arr.slice(k0, k1));
-    return { head, open: k0 === 0 ? pth.start : pth.stock[k0 - 1], use: part(pth.use), del: part(pth.del) + part(pth.mkt), waste: part(pth.waste), short: part(pth.short), end: pth.stock[k1 - 1], days: k1 - k0 };
+    return { head, open: k0 === 0 ? pth.start : pth.stock[k0 - 1], use: part(pth.use), del: part(pth.del) + part(pth.mkt), waste: part(pth.waste), short: part(pth.short), end: k1 > 0 ? pth.stock[k1 - 1] : pth.start, days: k1 - k0 };
   };
-  const cols = L > 0 && wk1 ? [span(0, L, "Before " + dateLabel(wk1))] : [];
-  for (let first = Math.min(L, n - 1); first < n && first >= 0; first += 7) {
-    const end = Math.min(n, first + 7);
-    cols.push(span(first, end, dateLabel(D.fdates[first]) + " to " + dateLabel(D.fdates[end - 1])));
-  }
+  const cols = [...(L > 0 ? [span(0, Math.min(n, L), "Before " + fd(wk1))] : []),
+    ...[0, 1].map((w) => span(Math.min(n, L + 7 * w), Math.min(n, L + 7 * (w + 1)), rng(wk1 + 7 * w, Math.min(LAST + n, wk1 + 7 * w + 6))))];
   const none = (v) => (v > 0 ? qty(v, sel.uom) : "None");
   const rowsDef = [
     ["Opening stock", (c) => qty(c.open, sel.uom)],
@@ -145,7 +138,7 @@ function WeekTable({ sel }) {
   ];
   return (
     <div className="panel c4 fillt">
-      <div className="ph"><h2>The plan, week by week · {sel.name}</h2>{wk1 && sel.lead ? <Info t={"First plan-week delivery window begins on " + dateLabel(wk1) + ". The first column shows projected use before that date."} /> : null}</div>
+      <div className="ph"><h2>The plan, week by week · {sel.name}</h2>{sel.lead ? <Info t={"An order placed today arrives on " + fd(wk1) + ". The first column is the days before it, covered by stock on hand."} /> : null}</div>
       <div className="tablewrap">
         <table>
           <thead><tr><th></th>{cols.map((c) => <th key={c.head} className="n">{c.head}</th>)}</tr></thead>
