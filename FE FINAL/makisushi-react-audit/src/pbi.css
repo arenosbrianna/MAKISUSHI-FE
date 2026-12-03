@@ -296,6 +296,24 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 /* Purchasing: the plan's weeks under the running-out chart */
 .weektable { margin-top: 16px; }
 .weektable .sub { margin-bottom: 6px; }
+.week-plan-wrap { width: 100%; min-width: 0; overflow: hidden; }
+.pbi-page .week-plan { display: table; width: 100%; min-width: 0; table-layout: fixed; }
+.week-plan th, .week-plan td { padding: 5px 3px; white-space: normal; overflow-wrap: anywhere; }
+.week-plan th { text-transform: none; letter-spacing: 0; font-size: 10px; }
+.week-plan th:first-child { width: 29%; }
+.week-plan td { font-size: 10.5px; }
+.week-plan .week-plan-period, .week-plan .week-plan-dates { display: block; }
+.week-plan .week-plan-period { font-size: 10px; font-weight: 700; }
+.week-plan .week-plan-dates { font-size: 9px; font-weight: 500; color: var(--muted); }
+.week-plan td.n { text-align: right; }
+.overview-more { margin-top: 12px; }
+.overview-more > summary, .more-list > summary { cursor: pointer; color: var(--accent); font-size: 12.5px; font-weight: 650; }
+.overview-more > summary { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #FFFFFF; }
+.overview-more[open] > summary { margin-bottom: 10px; }
+.overview-more-grid { margin-top: 0; }
+.overview-more-grid > .panel { min-height: 180px; }
+.more-list { margin-top: 8px; }
+.more-list .attn { margin-top: 6px; }
 
 /* Forecast: one model card */
 .modelcard { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 28px; align-items: start; }

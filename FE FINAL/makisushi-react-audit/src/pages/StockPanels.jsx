@@ -120,24 +120,24 @@ function WeekTable({ sel }) {
   const label = ([start, end]) => start === end - 1 ? fiso(D.fdates[start])
     : `${fiso(D.fdates[start])}–${fiso(D.fdates[end - 1])}`;
   const rows = [
-    ["Expected use", (start, end) => sum(path.use.slice(start, end)), "Forecast ingredient quantity used during these dates."],
-    [path.market ? "Planned market buys" : "Planned arrivals", (start, end) => sum(path.del.slice(start, end)) + sum(path.mkt.slice(start, end)), "Quantity expected to arrive or be bought during these dates."],
-    ["Projected shortage", (start, end) => sum(path.short.slice(start, end)), "Forecast demand that current stock and planned arrivals cannot cover."],
+    ["Use", (start, end) => sum(path.use.slice(start, end)), "Forecast ingredient quantity used during these dates."],
+    [path.market ? "Arrivals / buys" : "Arrivals", (start, end) => sum(path.del.slice(start, end)) + sum(path.mkt.slice(start, end)), "Quantity expected to arrive or be bought during these dates."],
+    ["Uncovered", (start, end) => sum(path.short.slice(start, end)), "Forecast demand that current stock and planned arrivals cannot cover."],
     ["Stock left", (_, end) => path.stock[end - 1], "Projected physical quantity remaining at the end of the date range."],
   ];
   const batches = batchesOf(sel.id);
   return (
-    <div className="panel c4" style={{ overflow: "auto" }}>
-      <div className="ph"><h2>The plan, week by week</h2></div>
-      {periods.length ? <div className="tablewrap">
-        <table>
-          <thead><tr><th scope="col" data-t={`All amounts are quantities of ${sel.name}, shown in ${sel.uom}.`}>Quantity · {sel.uom}</th>{periods.map((period) => <th scope="col" key={period[0]} className="n">{label(period)}</th>)}</tr></thead>
+    <div className="panel c4">
+      <div className="ph"><h2>Stock plan by week</h2><Info t={`For each date range: forecast use, planned arrivals, any uncovered need, and stock remaining. Amounts are ${sel.uom} of ${sel.name}.`} /></div>
+      {periods.length ? <div className="week-plan-wrap">
+        <table className="week-plan">
+          <thead><tr><th scope="col">Item</th>{periods.map((period, k) => <th scope="col" key={period[0]} className="n"><span className="week-plan-period">Period {k + 1}</span><small className="week-plan-dates">{label(period)}</small></th>)}</tr></thead>
           <tbody>
             {rows.map(([title, value, tip]) => (
-              <tr key={title}><th scope="row" data-t={tip} style={{ textAlign: "left" }}>{title}</th>
+              <tr key={title}><th scope="row" data-t={tip}>{title}</th>
                 {periods.map(([start, end]) => {
                   const amount = value(start, end);
-                  return <td key={start} className={title === "Projected shortage" && amount > 1e-6 ? "n t-bad" : "n"}>{qty(amount, sel.uom)}</td>;
+                  return <td key={start} className={title === "Uncovered" && amount > 1e-6 ? "n t-bad" : "n"}>{qty(amount, sel.uom)}</td>;
                 })}
               </tr>
             ))}

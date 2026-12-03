@@ -50,10 +50,10 @@ export function rangeChoices() {
 export const SHORT_RANGE = { 28: "4 weeks", 90: "3 months", 180: "6 months", 365: "12 months" };
 
 export const HEADS = {
-  today: ["Overview", "What to do", "How the kitchen is doing: sales, spend, waste and what needs attention.", "Overview"],
+  today: ["Overview", "What to do", "A short summary of ingredient run-outs, this week's orders, key numbers, and recent trends.", "Overview"],
   buy: ["Purchasing plan", "What to do", "What to order, from whom, how much and when.", "Purchasing recommendations"],
   track: ["Recommendation tracking", "What to do", "Did we follow the plan, and what happened?", "Recommendation tracking and decision history"],
-  pred: ["Forecast", "What to watch", "How much of each ingredient will be used: the next two weeks, and up to one year ahead.", "Demand forecast"],
+  pred: ["Forecast", "What to watch", "Estimated ingredient amounts needed for expected menu demand, based on past sales and recipes. Some ingredients include recorded staff/other kitchen use. This is ingredient use, not sales or purchase spending.", "Demand forecast"],
   inv: ["Stock risk", "What to watch", "Which ingredients may run out, and which are overstocked.", "Run-out and overstock risk"],
   waste: ["Waste", "What to watch", "Where waste comes from (near-expiry alerts go to Telegram).", "Spoilage and expiry alerts"],
   sales: ["Sales & ingredient use", "What happened", "How busy the restaurant is and what the kitchen uses.", "Sales and ingredient-consumption monitoring"],

@@ -2,7 +2,7 @@
 // the best sellers and whether the plan is working. The orders and the daily prep list are on Purchasing.
 import {
   D, M, LAST, BYID, D0, win, bucketsFor, partNote, dishUnits, IT, series, consumedValue, unmetValue, stockoutSplit, purchaseValue, wasteIn, soIn, wk, weeksFrom, fiso,
-  runOutDay, emergencyValue, bucketUnit, nextDelivery, isWalkin, dateOf, fdAsOf,
+  runOutDay, bucketUnit, nextDelivery, isWalkin, dateOf, fdAsOf,
 } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, daysTxt, sum } from "../lib/format.js";
 import { Kpi, Kpis, deltaEl, Chip, Info, Tiles, AggSeg } from "../components/ui.jsx";
@@ -51,41 +51,35 @@ export function TodayActions({ F }) {
   );
 }
 
-// The five operations numbers for the period in Filters, each with its trend over the last 12 weeks
+// Four plain-language operations numbers for the period in Filters, each with its trend over the last 12 weeks
 export function OpsKpis({ F }) {
   const { S, goto } = useApp();
   const w = win(S), ids = F.map((i) => i.id), set_ = new Set(ids), hasPrev = w.pb >= 0 && w.pa <= w.pb;
-  const salesIn = (a, b) => sum(D.sales.filter((r) => r[0] >= a && r[0] <= b).map((r) => r[3]));
   const so = soIn(set_, w.a, w.b).length, soP = hasPrev ? soIn(set_, w.pa, w.pb).length : null;
-  const served = consumedValue(ids, w.a, w.b), lost = unmetValue(ids, w.a, w.b), em = emergencyValue(set_, w.a, w.b), split = stockoutSplit(set_, w.a, w.b);
+  const served = consumedValue(ids, w.a, w.b), lost = unmetValue(ids, w.a, w.b), split = stockoutSplit(set_, w.a, w.b);
   const fill = served + lost > 0 ? served / (served + lost) : 1;
   const wv = sum(wasteIn(set_, w.a, w.b).map((x) => x[2])), pu = purchaseValue(ids, w.a, w.b);
   const wvP = hasPrev ? sum(wasteIn(set_, w.pa, w.pb).map((x) => x[2])) : null;
   const puP = hasPrev ? purchaseValue(ids, w.pa, w.pb) : 0;
   const sp = (pu / w.n) * 7, spP = hasPrev ? (puP / (w.pb - w.pa + 1)) * 7 : null;
   const bud = wk(M.budget.Base);
-  const sn = salesIn(w.a, w.b), snP = hasPrev ? salesIn(w.pa, w.pb) : null;
-  const fcost = sn ? pu / sn : 0, fcostP = snP ? puP / snP : null;
   // the last 12 full weeks, for the small trend lines
   const wks = weeksFrom(Math.max(0, LAST - 12 * 7 + 1), LAST);
   const tr = (fn) => wks.map((x) => fn(x.a, x.b));
   return (
     <Kpis>
-      <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Run-out events" value={num(so)} delta={deltaEl(so, soP, num, true)}
+      <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Ingredient run-outs" value={num(so)} delta={deltaEl(so, soP, num, true)}
         spark={tr((a, b) => soIn(set_, a, b).length)} sparkColor="var(--bad)"
         info="Number of times an ingredient ran out in this period. Each event is counted once, whether an emergency buy covered it or not."
         />
-      <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Demand covered" value={pct(fill, 2)} delta={<span className="t-flat">{num(split.em)} emergency · {num(split.lost)} lost</span>}
+      <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Ingredient demand met" value={pct(fill, 2)} delta={<span className="t-flat">{num(split.em)} emergency buys · {num(split.lost)} unmet</span>}
         spark={tr((a, b) => { const s = consumedValue(ids, a, b), l = unmetValue(ids, a, b); return s + l > 0 ? s / (s + l) : 1; })}
-        info="Share of recorded ingredient demand supplied from regular stock or same-day emergency buys. Lost demand is not covered; an emergency buy still counts as a run-out event." />
-      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Waste" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of received value · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
+        info="Share of recorded ingredient demand supplied from regular stock or same-day emergency buys. Unmet demand is not covered; an emergency buy still counts as a run-out event." />
+      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Waste cost" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of received value · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
         spark={tr((a, b) => sum(wasteIn(set_, a, b).map((x) => x[2])))} sparkColor="var(--warn)"
         info="Recorded waste cost divided by the value of ingredients received in the same period. Includes emergency purchases, valued at standard ingredient cost."
         />
-      <Kpi act={{ page: "sales", tab: "time", hint: "Ingredient use" }} label="Perishable spend / sales" value={pct(fcost)} delta={<>{"of sales · "}{deltaEl(fcost, fcostP, (v) => (v * 100).toFixed(1), true, " pts")}</>} goto="buy" onGo={goto}
-        spark={tr((a, b) => { const s = salesIn(a, b); return s ? purchaseValue(ids, a, b) / s : 0; })}
-        info="Purchases of tracked perishable ingredients divided by net sales. This is not total food cost, cost of goods sold, or profit margin." />
-      <Kpi act={{ page: "buy", tab: "plan", hint: "Budget" }} label="Weekly spend" value={peso(sp)} delta={<>{`${pct(sp / bud, 0)} of ${peso(bud)} budget · `}{deltaEl(sp, spP, (v) => peso(v), true)}</>} goto="buy" onGo={goto}
+      <Kpi act={{ page: "buy", tab: "plan", hint: "Budget" }} label="Weekly purchases" value={peso(sp)} delta={<>{`${pct(sp / bud, 0)} of ${peso(bud)} budget · `}{deltaEl(sp, spP, (v) => peso(v), true)}</>} goto="buy" onGo={goto}
         spark={tr((a, b) => purchaseValue(ids, a, b))}
         info={"Average recorded purchase spend per week in the selected period, compared with the base weekly budget of " + peso(bud) + "."} />
     </Kpis>
@@ -142,9 +136,16 @@ function OrdersThisWeek({ F }) {
   }).sort((x, y) => x.by - y.by || y.cost - x.cost);
   const total = sum(lines.map((p) => p.cost)), nDone = rows.filter((r) => r.done).length;
   const when = (r) => (r.done ? ["good", "Done"] : r.by <= LAST ? ["bad", "Today"] : r.by === LAST + 1 ? ["warn", "Tomorrow"] : ["flat", shortDay(r.by)]);
+  const visibleRows = rows.slice(0, 4), moreRows = rows.slice(4);
+  const renderOrder = (r) => { const [c, l] = when(r); return (
+    <li key={r.g.i.sup}>
+      <Chip cls={c}>{l}</Chip>
+      <div><b>{r.g.i.supname}</b><span>{peso(r.cost)}{r.walk ? " · in store" : r.t === null ? "" : " · arrives " + shortDay(r.t)}</span></div>
+    </li>
+  ); };
   const open = () => { set({ btab: "plan", week: 1 }); goto("buy"); };
   return (
-    <div className="panel c3">
+    <div className="panel c5">
       <div className="ph">
         <h2>Orders this week</h2>
         {lines.length > 0 && <Chip cls="flat">{peso(total)}</Chip>}
@@ -152,12 +153,7 @@ function OrdersThisWeek({ F }) {
       </div>
       {rows.length || market.length ? (
         <ul className="attn">
-          {rows.map((r) => { const [c, l] = when(r); return (
-            <li key={r.g.i.sup}>
-              <Chip cls={c}>{l}</Chip>
-              <div><b>{r.g.i.supname}</b><span>{peso(r.cost)}{r.walk ? " · in store" : r.t === null ? "" : " · arrives " + shortDay(r.t)}</span></div>
-            </li>
-          ); })}
+          {visibleRows.map(renderOrder)}
           {market.length > 0 && (
             <li key="market">
               <Chip cls="flat">Daily</Chip>
@@ -166,6 +162,7 @@ function OrdersThisWeek({ F }) {
           )}
         </ul>
       ) : <div className="empty">Nothing to order this week.</div>}
+      {moreRows.length > 0 && <details className="more-list"><summary>Show {moreRows.length} more suppliers</summary><ul className="attn">{moreRows.map(renderOrder)}</ul></details>}
       <div className="legend"><span>{nDone} of {rows.length} placed</span><button className="linkbtn" onClick={open}>Open the order sheet</button></div>
     </div>
   );
@@ -233,45 +230,53 @@ export function TodayPage({ F }) {
   u0.forEach((q, id) => { if (!IT[id]) return; const o = byName.get(cleanName(IT[id][0])); if (o) o.p += q; });
   const best = [...byName.entries()].sort((x, y) => y[1].q - x[1].q).slice(0, 8);
   const ins = insights(F), tk = tiles(F), wkBudget = wk(M.budget.Base), avgName = "average of the last 4 " + unit + "s";
+  const visibleItems = items.slice(0, 4), moreItems = items.slice(4);
+  const renderAttentionItem = (x, k) => (
+    <li key={k}>
+      <Chip cls={x.lvl === "tip" ? "good" : x.lvl}>{x.lvl === "bad" ? "Act now" : x.lvl === "tip" ? "Tip" : "Watch"}</Chip>
+      <div><b>{x.what}</b><span>{x.detail}</span></div>
+      {x.page && <button className="linkbtn" onClick={() => { if (x.patch) set(x.patch); goto(x.page); }}>Open</button>}
+    </li>
+  );
   return (
     <>
       <div className="pb-head">
         <OpsKpis F={F} />
       </div>
-      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.1fr) minmax(0, 1fr)" }}>
-        <div className="panel c5">
+      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}>
+        <div className="panel c7">
           <div className="ph"><h2>Needs attention</h2><Chip cls={items.some((x) => x.lvl === "bad") ? "bad" : items.length ? "warn" : "good"}>{items.length ? [["bad", "act now"], ["warn", "watch"], ["tip", "tips"]].map(([l, w]) => [items.filter((x) => x.lvl === l).length, w]).filter((c) => c[0]).map((c) => c.join(" ")).join(" · ") : "All clear"}</Chip></div>
           {items.length ? (
-            <ul className="attn">
-              {items.map((x, k) => (
-                <li key={k}>
-                  <Chip cls={x.lvl === "tip" ? "good" : x.lvl}>{x.lvl === "bad" ? "Act now" : x.lvl === "tip" ? "Tip" : "Watch"}</Chip>
-                  <div><b>{x.what}</b><span>{x.detail}</span></div>
-                  {x.page && <button className="linkbtn" onClick={() => { if (x.patch) set(x.patch); goto(x.page); }}>Open</button>}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="attn">{visibleItems.map(renderAttentionItem)}</ul>
+              {moreItems.length > 0 && <details className="more-list"><summary>Show {moreItems.length} more items</summary><ul className="attn">{moreItems.map((x, k) => renderAttentionItem(x, k + 4))}</ul></details>}
+            </>
           ) : <div className="empty">Nothing needs attention today.</div>}
         </div>
-        <div className="panel c4">
-          <div className="ph"><h2>Key insights</h2></div>
-          <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
-        </div>
         <OrdersThisWeek F={F} />
+      </div>
+      <details className="overview-more">
+        <summary>More trends and insights</summary>
+        <div className="grid canvas tall overview-more-grid">
+          <div className="panel c12">
+            <div className="ph"><h2>Key insights</h2></div>
+            <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
+          </div>
         <div className="panel c6">
-          <div className="ph"><h2>Spend per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t="Bars show the recorded value of ingredient purchases in each period, using standard ingredient cost. They are not total restaurant spending or confirmed supplier payments." /></div>
+          <div className="ph"><h2>Ingredient purchases per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t="Bars show the recorded value of ingredient purchases in each period, using standard ingredient cost. They are not total restaurant spending or confirmed supplier payments." /></div>
           <ComboChart x={wx} h={200} yfmt={kpeso} bars={[{ vals: wBuy, color: "var(--accent)", name: "Bought", fmt: peso }]} refs={unit === "week" ? [{ y: wkBudget, label: "", color: "var(--bad)" }] : unit === "month" ? [{ y: M.budget.Base, label: "", color: "var(--bad)" }] : []} />
           {unit === "week" && <div className="legend"><span><i style={{ background: "var(--bad)" }} />Weekly budget {kpeso(wkBudget)} (each bar is one week)</span>{partNote(wks) && <span>{partNote(wks)}</span>}</div>}
           {unit === "month" && <div className="legend"><span><i style={{ background: "var(--bad)" }} />Monthly budget {kpeso(M.budget.Base)} (each bar is one month)</span>{partNote(wks) && <span>{partNote(wks)}</span>}</div>}
           {unit !== "week" && unit !== "month" && partNote(wks) && <div className="legend"><span>{partNote(wks)}</span></div>}
         </div>
         <div className="panel c6">
-          <div className="ph"><h2>Waste per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t={unit === "year" ? "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost." : "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost. The line averages each bar with the 3 before it."} /></div>
+          <div className="ph"><h2>Recorded waste cost per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t={unit === "year" ? "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost." : "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost. The line averages each bar with the 3 before it."} /></div>
           <ComboChart x={wx} h={200} yfmt={kpeso} bars={[{ vals: wWaste, color: "#CC7A2E", name: "Waste", fmt: peso }]}
             lines={unit === "year" ? [] : [{ vals: wWaste.map((_, k) => (k < 3 ? null : sum(wWaste.slice(k - 3, k + 1)) / 4)), color: "#7C2D12", name: avgName, fmt: peso, w: 2.4, nodots: true }]} />
           <div className="legend"><span><i style={{ background: "#CC7A2E" }} />Waste</span>{unit !== "year" && <span><i style={{ background: "#7C2D12" }} />{avgName[0].toUpperCase() + avgName.slice(1)}</span>}{partNote(wks) && <span>{partNote(wks)}</span>}</div>
         </div>
-      </div>
+        </div>
+      </details>
     </>
   );
 }
