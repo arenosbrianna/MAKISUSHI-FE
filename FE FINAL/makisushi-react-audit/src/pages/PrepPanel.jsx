@@ -1,6 +1,6 @@
 // Daily prep: tomorrow's forecast need against stock on hand, with a short table; the detail
 // (supplier, pack, minimum order, dishes and staff meals) is in the hover on each line.
-import { D, LAST, series, dishUnits, staffPerDay, forecastHasStaff, planRow, batchesOf, fd } from "../lib/model.js";
+import { D, LAST, series, dishUnits, staffPerDay, forecastHasStaff, isWalkin, planRow, batchesOf, fd } from "../lib/model.js";
 import { peso, num, qty, pct, sum, packQty } from "../lib/format.js";
 import { Kpi, Kpis, Chip, Info } from "../components/ui.jsx";
 import { HBars } from "../components/Charts.jsx";
@@ -63,6 +63,13 @@ export function prepRows(F) {
   }).filter((r) => r.total > 0).sort((a, b) => (b.short || b.fresh) - (a.short || a.fresh) || b.total * b.i.cost - a.total * a.i.cost);
 }
 
+function purchaseAction(r) {
+  const packs = `${r.packs} ${r.packs === 1 ? "pack" : "packs"}`;
+  if (r.fresh) return { kind: "Buy", cls: "warn", text: `${packs} · ${peso(r.buyCost)}` };
+  if (r.short) return { kind: isWalkin(r.i) ? "Top up" : "Order", cls: "bad", text: `${packs} · ${peso(r.buyCost)}` };
+  return null;
+}
+
 // is the dish selling, and does it need a push?
 function dishCheck(r) {
   if (r.noDish) return { arrow: "", cls: "flat", push: false, txt: "no dish" };
@@ -106,10 +113,10 @@ export function PrepTable({ F }) {
         <p className="metric-explanation">Needed amounts include forecast demand and recorded staff/other kitchen use. Ingredients short of stock are listed as purchase needs; daily market items are included under Buy.</p>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Ingredient</th><th className="n" data-t="Forecast quantity needed tomorrow, including staff and other kitchen use where recorded. The ingredient's unit is shown with each amount.">Needed tomorrow</th><th className="n" data-t="Physical quantity currently recorded in stock, in the ingredient's unit.">On hand</th><th data-t="The dish that uses most of it: units sold in the last 4 weeks, and the 4 weeks before.">Main dish</th><th data-t="Selling less or more: 15% change on the 4 weeks before. Promote: some will expire unused, so push the dish.">Signal</th></tr></thead>
+            <thead><tr><th>Ingredient</th><th className="n" data-t="Forecast quantity needed tomorrow, including staff and other kitchen use where recorded. The ingredient's unit is shown with each amount.">Needed tomorrow</th><th className="n" data-t="Physical quantity currently recorded in stock, in the ingredient's unit.">On hand</th><th data-t="Buy: fresh each day. Order or Top up: current stock is short. Amounts show whole packs and estimated cost.">Purchase</th><th data-t="The dish that uses most of it: units sold in the last 4 weeks, and the 4 weeks before.">Main dish</th><th data-t="Selling less or more: 15% change on the 4 weeks before. Promote: some will expire unused, so push the dish.">Signal</th></tr></thead>
             <tbody>
               {rows.length ? rows.map((r) => {
-                const c = dishCheck(r), t = r.top[0];
+                const buy = purchaseAction(r), c = dishCheck(r), t = r.top[0];
                 const staffTxt = r.staff > 0 ? ` · menu dishes ${qty(nice(r.dishNeed, r.i.uom, true), r.i.uom)} + staff and other kitchen use ${qty(nice(r.staff, r.i.uom, true), r.i.uom)}` : "";
                 const promoTxt = c.push && r.push ? ` · promote ${cleanName(r.push.d.name)}: ${peso(r.extra)} of ${r.i.name} (${Math.round(r.extraShare * 100)}% of the stock) will not be used before it expires; best margin ${peso(r.push.margin)} a plate` : "";
                 const tip = `${r.i.supname} · pack ${packQty(r.i.pack, r.i.uom)} · minimum ${r.i.minpacks || 1} ${(r.i.minpacks || 1) === 1 ? "pack" : "packs"}${staffTxt}${promoTxt}`;
@@ -118,13 +125,14 @@ export function PrepTable({ F }) {
                     <td><b>{r.i.name}</b></td>
                     <td className="n" data-t={`Most likely ${qty(nice(r.total, r.i.uom, true), r.i.uom)} tomorrow; in 8 of 10 days between ${qty(nice(Math.max(0, D.fc[r.i.id].lo[0]) + (forecastHasStaff(r.i.id) ? 0 : r.staff), r.i.uom, false), r.i.uom)} and ${qty(nice(D.fc[r.i.id].hi[0] + (forecastHasStaff(r.i.id) ? 0 : r.staff), r.i.uom, true), r.i.uom)} (the forecast's 80% interval)`}>{qty(nice(r.total, r.i.uom, true), r.i.uom)}</td>
                     <td className="n">{qty(nice(r.on, r.i.uom, false), r.i.uom)}</td>
+                    <td>{buy ? <><Chip cls={buy.cls}>{buy.kind}</Chip> {buy.text}</> : <span className="t-flat">No purchase needed</span>}</td>
                     <td>{(() => { const d = c.push && r.push ? { name: cleanName(r.push.d.name), u: r.push.d.u, p: r.push.d.p } : t; return d ? <><b>{d.name}</b><small>{num(d.u)} sold{d.p >= 10 ? " · was " + num(d.p) : ""}</small></> : <span className="t-flat">staff and other kitchen use only</span>; })()}</td>
                     <td className="sig">{c.push && r.push
                       ? <span data-t={`${peso(r.extra)} of ${r.i.name} would expire by ${fd(r.riskBy)} before it is used. Sell about ${r.plates} more ${r.plates === 1 ? "plate" : "plates"} of ${cleanName(r.push.d.name)} (margin ${peso(r.push.margin)} a plate): make it the day's special, have the counter recommend it, pair it with a drink as a combo, or give a small discount (up to 10%) that keeps the margin.`}><Chip cls="warn">Promote</Chip><small>{peso(r.extra)} by {fd(r.riskBy)}</small></span>
                       : c.cls === "t-bad" ? <Chip cls="bad">▼ Selling less</Chip> : c.cls === "t-good" ? <Chip cls="good">▲ Selling more</Chip> : <span className="t-flat">–</span>}</td>
                   </tr>
                 );
-              }) : <tr><td colSpan={5} className="empty">No ingredient needs were found for tomorrow.</td></tr>}
+              }) : <tr><td colSpan={6} className="empty">No ingredient needs were found for tomorrow.</td></tr>}
             </tbody>
           </table>
         </div>
