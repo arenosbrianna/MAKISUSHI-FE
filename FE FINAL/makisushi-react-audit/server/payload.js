@@ -99,18 +99,16 @@ async function buildFromSnapshot() {
     .map((r) => [dayIdx(r.event_date), r.ingredient_id, outcomes.indexOf(r.outcome), round(+r.unmet_qty, 2), round(+r.shortage_cost_php, 2), round(+r.emergency_cost_php || 0, 2), round(+r.need_qty || 0, 1), round(+r.available_qty || 0, 1)]);
 
   // ---- menu: categories, channels, sales by day ----
-  const cats = (await q(`select distinct c.category_name as n from dw.fact_sales s
+  const cats = (await q(`select distinct i.category_name as n from dw.fact_sales s
                          join dw.dim_menu_item i on i.item_id = s.item_id
-                         join dw.dim_menu_category c on c.category_id = i.category_id
                          where s.is_revenue order by 1`)).map((r) => r.n);
   const catIdx = Object.fromEntries(cats.map((c, k) => [c, k]));
   const chans = (await q(`select distinct channel as c from dw.fact_sales order by 1`)).map((r) => r.c);
   const chanIdx = Object.fromEntries(chans.map((c, k) => [c, k]));
-  const sales = (await q(`select s.sale_date, c.category_name as cat, s.channel, sum(s.net_sales) as net,
+  const sales = (await q(`select s.sale_date, i.category_name as cat, s.channel, sum(s.net_sales) as net,
                                  sum(s.quantity_sold) as qty, count(*) as lines
                           from dw.fact_sales s
                           join dw.dim_menu_item i on i.item_id = s.item_id
-                          join dw.dim_menu_category c on c.category_id = i.category_id
                           where s.is_revenue group by 1, 2, 3 order by 1, 2, 3`))
     .map((r) => [dayIdx(r.sale_date), catIdx[r.cat], chanIdx[r.channel], round(+r.net, 2), +r.qty, +r.lines]);
   // dish sales per day and channel (the fifth field is the channel's index in chans), so the Sales page can show one channel
@@ -118,9 +116,8 @@ async function buildFromSnapshot() {
                            from dw.fact_sales where is_revenue group by 1, 2, 3`))
     .map((r) => [dayIdx(r.sale_date), r.item_id, +r.q, round(+r.n, 2), chanIdx[r.channel]]);
   const items = {};
-  for (const r of await q(`select i.item_id, i.item_name, c.category_name as cat, i.is_active
-                           from dw.dim_menu_item i left join dw.dim_menu_category c on c.category_id = i.category_id
-                           order by i.item_id`)) {
+  for (const r of await q(`select item_id, item_name, category_name as cat, is_active
+                           from dw.dim_menu_item order by item_id`)) {
     items[r.item_id] = [r.item_name, catIdx[r.cat] ?? -1, r.is_active ? 1 : 0];
   }
   const dishes = {};
@@ -233,7 +230,7 @@ async function buildFromSnapshot() {
                             where p.opt_run_id = any($1::int[]) and p.ingredient_id = any($2::int[])
                             order by p.opt_run_id, p.ingredient_id, p.week_no`, [optRuns.map((r) => r.opt_run_id), ids]);
   const monthStart = optRuns[0].plan_start.slice(0, 8) + "01";
-  const [mtdRow] = await q(`select coalesce(sum(extended_cost), 0) as v from dw.fact_inventory_transaction
+  const [mtdRow] = await q(`select coalesce(sum(quantity * unit_cost), 0) as v from dw.fact_inventory_transaction
                             where txn_type = 'RECEIPT' and txn_date >= $1 and txn_date <= $2 and ingredient_id = any($3::int[])`,
     [monthStart, asof, ids]);
   const mtd = round(+mtdRow.v, 2);
