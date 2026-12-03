@@ -1,17 +1,14 @@
-// Recommendation tracking and decision history: for each recommended order, was it followed and how much was really
-// ordered; once the week is over the waste and stockout days are read from the records. Saved to
-// dw.fact_recommendation_outcome through the server (the page itself never talks to the database).
+// Read-only recommendation outcomes derived from warehouse purchase, waste and stockout facts.
 import { useCallback, useEffect, useState } from "react";
 import { D, M, LAST, BYID, idxOf, fiso, fd, dateOf, soIn, wasteIn } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, sum, packQty } from "../lib/format.js";
 import { Kpi, Kpis, Chip, Info, TabBar, NoteTip, Legend } from "../components/ui.jsx";
 import { ComboChart, Donut } from "../components/Charts.jsx";
 import { useApp } from "../AppContext.js";
-import { readDone } from "./BuyPage.jsx";
 
 const iso = (i) => dateOf(i).toISOString().slice(0, 10);
 
-// the stored plan that records are kept against: the loaded plan when it is stored in the warehouse, else the recommended (default) one
+// Use a stored warehouse plan for comparison; simulated owner-priority plans have no warehouse run ID.
 const storedRun = () => D.planRuns.find((r) => r.id === D.opt.run_id && Number.isInteger(r.id)) || D.planRuns.find((r) => r.id === D.defaultRun) || D.planRuns.find((r) => Number.isInteger(r.id));
 
 // the plan's recommended lines: every ingredient with something to order in week 1 or 2
@@ -22,16 +19,7 @@ function planLines(run) {
   }).sort((a, b) => a.p.week - b.p.week || a.i.supname.localeCompare(b.i.supname) || a.i.name.localeCompare(b.i.name));
 }
 
-// what the records show for the ingredient in a week that is over: waste quantity and the number of days it ran out
-function fromRecords(line) {
-  const a = line.start, b = line.start + 6, id = line.i.id;
-  const waste = sum(D.waste.filter((x) => x[1] === id && x[0] >= a && x[0] <= b).map((x) => x[3]));
-  const days = new Set(D.so.filter((x) => x[1] === id && x[0] >= a && x[0] <= b).map((x) => x[0])).size;
-  return { waste: Math.round(waste * 100) / 100, days: Math.min(7, days) };
-}
-
-// Group followed decisions by week so each ingredient is counted once even if it was
-// recorded against several versions of the plan. Both weeks use the same ingredients.
+// Group matched purchases by week so each ingredient is counted once.
 function followedOutcomes(records) {
   const byWeek = new Map();
   for (const record of records) {
@@ -56,7 +44,7 @@ function FollowedOutcomes({ records }) {
   const [metric, setMetric] = useState("days");
   const weeks = followedOutcomes(records);
   const isWaste = metric === "cost", fmt = isWaste ? (value) => peso(value, 2) : num;
-  const chartLabel = isWaste ? "Recorded waste cost" : "Recorded stockout days across ingredients";
+  const chartLabel = isWaste ? "Warehouse waste cost" : "Warehouse stockout days across ingredients";
   const axis = isWaste ? (value) => value >= 1000 ? kpeso(value) : peso(value) : num;
   const bars = [
     { name: "Previous week", color: "#64748B", vals: weeks.map((w) => w.before[metric]), fmt },
@@ -65,7 +53,7 @@ function FollowedOutcomes({ records }) {
   const count = sum(weeks.map((w) => w.ingredients));
   return <section className="panel" style={{ flex: "none", marginBottom: 12 }}>
     <div className="ph" style={{ flexWrap: "wrap", gap: 8 }}>
-      <h2 style={{ flex: "1 1 280px" }}>Recorded outcomes after following recommendations</h2>
+      <h2 style={{ flex: "1 1 280px" }}>Outcomes when purchases matched recommendations</h2>
       {weeks.length > 0 && <div className="seg" aria-label="Outcome measure" role="group">
         <button aria-pressed={!isWaste} onClick={() => setMetric("days")}>Stockout days</button>
         <button aria-pressed={isWaste} onClick={() => setMetric("cost")}>Waste cost</button>
@@ -78,126 +66,52 @@ function FollowedOutcomes({ records }) {
       <Legend items={bars.map((bar) => [bar.name + " · " + fmt(sum(bar.vals)), bar.color])} />
     </> : <p className="note">{records.some((row) => row.implemented)
       ? `The chart appears when the plan week and the previous week both have complete inventory records. Inventory data through ${fd(LAST, true)}.`
-      : "Save a recommendation as followed to track its outcomes once the plan week is complete."}</p>}
+      : "Outcomes appear after a completed plan week has warehouse purchase, waste and stockout data."}</p>}
   </section>;
 }
 
 export function TrackPage() {
-  const { toast, S, set } = useApp();
+  const { S, set } = useApp();
+  const run = storedRun(), lines = planLines(run), runId = run.id;
+  const otherPlan = run.id !== D.opt.run_id;
   const [data, setData] = useState({ loading: true, error: null, rows: [] });
-  const [draft, setDraft] = useState({});     // key -> { implemented, qty }
-  const [busy, setBusy] = useState("");
-  const run = storedRun(), lines = planLines(run), otherPlan = run.id !== D.opt.run_id;
 
   const load = useCallback(() => {
-    fetch("/api/tracking").then(async (r) => {
+    setData((d) => ({ ...d, loading: true, error: null }));
+    fetch(`/api/tracking?opt_run_id=${encodeURIComponent(runId)}`).then(async (r) => {
       const j = await r.json();
       if (!r.ok) throw new Error(j.detail || j.error || r.statusText);
       setData({ loading: false, error: null, rows: j.rows });
     }).catch((e) => setData((d) => ({ ...d, loading: false, error: e.message })));
-  }, []);
+  }, [runId]);
   useEffect(() => { load(); }, [load]);
 
-  const key = (l) => `${l.i.id}-${l.p.week}`;
-  const runId = run.id;
-  const saved = (l) => data.rows.find((r) => r.opt_run_id === runId && r.ingredient_id === l.i.id && r.week_start === l.ws);
-  // the form state of a line: what the user is editing, else the saved row, else the tick on the Purchasing page
-  const state = (l) => {
-    const d = draft[key(l)], s = saved(l);
-    if (d) return d;
-    if (s) return { implemented: s.implemented, qty: s.actual_order_qty === null ? "" : String(s.actual_order_qty) };
-    if (readDone(l.p)) return { implemented: true, qty: String(l.p.qty) };
-    return { implemented: null, qty: "" };
+  const matchesPlan = (actual, recommended) => Math.abs(actual - recommended) <= Math.max(0.01, Math.abs(recommended) * 0.01);
+  const observed = (line) => {
+    const row = data.rows.find((r) => r.opt_run_id === runId && r.ingredient_id === line.i.id && r.week_start === line.ws);
+    return row ? { ...row, implemented: matchesPlan(row.actual_order_qty, line.p.qty) } : null;
   };
-  const edit = (l, patch) => setDraft((d) => ({ ...d, [key(l)]: { ...state(l), ...patch } }));
-
-  // the last save, so that it can be undone: each line with the row it had before (null when it was new)
-  const [undo, setUndo] = useState(null);
-  const remember = (list) => setUndo({ list: list.map((l) => ({ l, prev: saved(l) || null })) });
-  const lineBody = (l, st) => ({ opt_run_id: runId, ingredient_id: l.i.id, week_no: l.p.week });
-  const undoLast = async () => {
-    if (!undo) return;
-    setBusy("undo");
-    const save = undo.list.filter((u) => u.prev).map(({ l, prev }) => ({ ...lineBody(l), implemented: prev.implemented, actual_order_qty: prev.actual_order_qty, actual_waste_qty: prev.actual_waste_qty, actual_stockout_days: prev.actual_stockout_days }));
-    const remove = undo.list.filter((u) => !u.prev).map(({ l }) => lineBody(l));
-    try {
-      const r = await fetch("/api/tracking/batch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ save, remove }) });
-      const j2 = await r.json();
-      if (!r.ok) throw new Error(j2.detail || j2.error || r.statusText);
-      setUndo(null);
-      toast(`Undone: ${undo.list.length} ${undo.list.length === 1 ? "line" : "lines"} put back as before.`);
-    } catch (e) {
-      toast("Not undone, nothing changed: " + e.message);
-    } finally {
-      setBusy(""); load();
-    }
-  };
-
-  const save = async (l, quiet) => {
-    const st = state(l);
-    if (st.implemented === null) { if (!quiet) toast("Choose Yes or No first."); return false; }
-    const rec = l.ended ? fromRecords(l) : { waste: null, days: null };
-    setBusy(key(l));
-    try {
-      const r = await fetch("/api/tracking", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          opt_run_id: runId, ingredient_id: l.i.id, week_no: l.p.week, implemented: st.implemented,
-          actual_order_qty: st.implemented ? (st.qty === "" ? l.p.qty : Number(st.qty)) : (st.qty === "" ? 0 : Number(st.qty)),
-          actual_waste_qty: rec.waste, actual_stockout_days: rec.days,
-        }),
-      });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.detail || j.error || r.statusText);
-      setDraft((d) => { const n = { ...d }; delete n[key(l)]; return n; });
-      if (!quiet) { remember([l]); toast(`Saved: ${l.i.name}, week of ${fiso(l.ws)}. Undo is at the top of the table.`); load(); }
-      return true;
-    } catch (e) {
-      toast("Not saved: " + l.i.name + ": " + e.message);
-      return false;
-    } finally {
-      setBusy("");
-    }
-  };
-  // Save all: every line of the week with Yes or No chosen that is new or changed; lines without an answer are skipped
-  const saveAll = async (rows) => {
-    const todo = rows.filter((l) => state(l).implemented !== null && (draft[key(l)] || !saved(l)));
-    const skipped = rows.filter((l) => state(l).implemented === null).length;
-    if (!todo.length) { toast(skipped ? "Choose Yes or No on a line first." : "Everything is already saved."); return; }
-    const save = todo.map((l) => {
-      const st = state(l), rec = l.ended ? fromRecords(l) : { waste: null, days: null };
-      return { ...lineBody(l), implemented: st.implemented, actual_order_qty: st.implemented ? (st.qty === "" ? l.p.qty : Number(st.qty)) : (st.qty === "" ? 0 : Number(st.qty)), actual_waste_qty: rec.waste, actual_stockout_days: rec.days };
-    });
-    setBusy("all");
-    try {
-      const prevList = todo.map((l) => ({ l, prev: saved(l) || null }));
-      const r = await fetch("/api/tracking/batch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ save }) });
-      const j2 = await r.json();
-      if (!r.ok) throw new Error(j2.detail || j2.error || r.statusText);
-      setUndo({ list: prevList });
-      setDraft((d) => { const n = { ...d }; todo.forEach((l) => delete n[key(l)]); return n; });
-      toast(`Saved ${todo.length} ${todo.length === 1 ? "line" : "lines"} together` + (skipped ? `; ${skipped} without Yes or No were skipped.` : "."));
-    } catch (e) {
-      toast("Nothing was saved: " + e.message);
-    } finally {
-      setBusy(""); load();
-    }
-  };
+  const outcomeRows = data.rows.map((row) => {
+    const line = lines.find((l) => l.i.id === row.ingredient_id && l.ws === row.week_start);
+    return line ? { ...row, implemented: matchesPlan(row.actual_order_qty, line.p.qty) } : row;
+  });
 
   const weeks = [...new Set(lines.map((l) => l.p.week))];
   const ttab = S.ttab === "hist" || weeks.some((w) => S.ttab === "w" + w) ? S.ttab : "w" + (weeks[0] || 1);
-  const savedLines = lines.map((l) => ({ l, s: saved(l) })).filter((x) => x.s);
-  const nFollowed = savedLines.filter((x) => x.s.implemented).length;
-  const plannedV = sum(savedLines.map((x) => x.l.p.cost)), actualV = sum(savedLines.map((x) => (x.s.actual_order_qty || 0) * x.l.i.cost));
-  const withDays = (flag) => savedLines.filter((x) => x.s.implemented === flag && x.s.actual_stockout_days !== null);
-  const avgDays = (rows) => (rows.length ? sum(rows.map((x) => x.s.actual_stockout_days)) / rows.length : null);
-  const dF = avgDays(withDays(true)), dN = avgDays(withDays(false));
+  const observedLines = lines.map((l) => ({ l, s: observed(l) })).filter((x) => x.s);
+  const matchedLines = observedLines.filter((x) => x.s.implemented).length;
+  const plannedV = sum(observedLines.map((x) => x.l.p.cost));
+  const actualV = sum(observedLines.map((x) => x.s.actual_order_qty * x.l.i.cost));
+  const stockoutDays = sum(observedLines.map((x) => x.s.actual_stockout_days));
 
-  // history by week over every saved row
+  // History for this selected stored plan, grouped by completed week.
   const byWeek = {};
-  data.rows.forEach((r) => {
-    const o = byWeek[r.week_start] || (byWeek[r.week_start] = { ws: r.week_start, n: 0, yes: 0, days: 0, last: r.recorded_at });
-    o.n++; if (r.implemented) o.yes++; o.days += r.actual_stockout_days || 0; if (r.recorded_at > o.last) o.last = r.recorded_at;
+  outcomeRows.forEach((r) => {
+    const o = byWeek[r.week_start] || (byWeek[r.week_start] = { ws: r.week_start, n: 0, matched: 0, days: 0, dataThrough: r.data_through });
+    o.n++;
+    if (r.implemented) o.matched++;
+    o.days += r.actual_stockout_days;
+    if (r.data_through > o.dataThrough) o.dataThrough = r.data_through;
   });
   const history = Object.values(byWeek).sort((a, b) => (a.ws < b.ws ? 1 : -1));
 
@@ -208,19 +122,20 @@ export function TrackPage() {
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Recorded" value={`${savedLines.length} of ${lines.length}`} delta={<span className="t-flat">recommended orders in this plan</span>}
-            info="How many of the plan's recommended orders have a record of what was done." />
-          <Kpi label="Followed" value={savedLines.length ? pct(nFollowed / savedLines.length, 0) : "–"} delta={<span className="t-flat">{nFollowed} of {savedLines.length} recorded</span>}
-            info="Share of the recorded orders that were placed as recommended." />
-          <Kpi label="Spent vs planned" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
-            info="What was really ordered (at standard cost) against the plan, for the recorded orders." />
-          <Kpi act={{ page: "inv", tab: "outs", hint: "Stockouts" }} label="Stockout days per order" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
-            delta={<span className="t-flat">{dN === null ? "followed orders" : `followed · ${dN.toFixed(1)} when not followed`}</span>}
-            info="Average days run out per order, followed vs not. Filled in once the week is over." />
+          <Kpi label="Completed lines" value={`${observedLines.length} of ${lines.filter((l) => l.ended).length}`} delta={<span className="t-flat">warehouse weeks fully observed</span>}
+            info="Plan lines are included after the warehouse snapshot date reaches the end of their week." />
+          <Kpi label="Quantity matched" value={observedLines.length ? pct(matchedLines / observedLines.length, 0) : "–"} delta={<span className="t-flat">{matchedLines} of {observedLines.length} completed lines</span>}
+            info="Actual purchase-order and emergency-purchase quantities within 1% of the recommended quantity count as a match." />
+          <Kpi label="Actual purchases" value={observedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{observedLines.length ? `planned ${peso(plannedV)}` : "no completed lines yet"}</span>}
+            info="Recorded purchase quantities valued at standard ingredient cost, compared with completed plan lines." />
+          <Kpi act={{ page: "inv", tab: "outs", hint: "Stockouts" }} label="Stockout days" value={observedLines.length ? stockoutDays : "–"}
+            delta={<span className="t-flat">across completed plan lines</span>}
+            info="Distinct stockout days from warehouse stockout events for each completed plan line." />
         </Kpis>
         <TabBar id="ttabs" list={[...weeks.map((w) => ["w" + w, (w === 1 ? "This week" : "Next week") + " · " + fiso(lines.find((l) => l.p.week === w).ws)]), ["hist", "History"]]} value={ttab} onChange={(v) => set({ ttab: v })} />
       </div>
-      <FollowedOutcomes records={data.rows} />
+      <p className="note">Read-only warehouse view. Actual purchases are purchase orders plus emergency purchases; waste and stockouts come from their warehouse facts. A plan week appears after inventory snapshots cover its end date.</p>
+      <FollowedOutcomes records={outcomeRows} />
       <div className="grid canvas" style={ttab === "hist" ? { gridTemplateRows: "minmax(0, 1fr)" } : undefined}>
         {weeks.filter((w) => ttab === "w" + w).map((wkNo) => {
           const rows = lines.filter((l) => l.p.week === wkNo);
@@ -228,37 +143,26 @@ export function TrackPage() {
             <div className="panel c12" key={wkNo}>
               <div className="ph">
                 <h2>Week of {fiso(rows[0].ws)}</h2>
-                <Chip cls="flat">{rows.filter((l) => saved(l)).length} of {rows.length} recorded</Chip>
-                {undo && <button className="btn noprint" style={{ marginLeft: "auto" }} disabled={!!busy} onClick={undoLast}>Undo last save</button>}
-                <button className="btn pri noprint" style={{ marginLeft: undo ? 8 : "auto" }} disabled={!!busy} onClick={() => saveAll(rows)}>Save all</button>
-                <Info t="Yes if ordered as recommended, No if not or changed. Enter what you really ordered." />
+                <Chip cls="flat">{rows.filter((l) => observed(l)).length} of {rows.length} observed</Chip>
+                <Info t="Actual purchases are matched when their total quantity is within 1% of the recommended quantity. Waste and stockout days are derived from warehouse facts." />
               </div>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Ingredient</th><th>Recommended</th><th>Followed?</th><th className="n">Really ordered</th><th className="n" data-t="Filled in from the records after the week">Waste</th><th className="n" data-t="Filled in from the records after the week">Stockout days</th><th></th></tr></thead>
+                  <thead><tr><th>Ingredient</th><th>Recommended</th><th>Quantity match</th><th className="n">Actual purchases</th><th className="n">Waste</th><th className="n">Stockout days</th></tr></thead>
                   <tbody>
                     {rows.map((l) => {
-                      const st = state(l), s = saved(l), rec = l.ended ? fromRecords(l) : null, dirty = !!draft[key(l)];
+                      const s = observed(l);
                       return (
-                        <tr key={key(l)}>
+                        <tr key={`${l.i.id}-${l.p.week}`}>
                           <td><b>{l.i.name}</b><small>{l.i.supname}</small></td>
                           <td>{l.p.rule === "daily market buy" ? <><b>{qty(l.p.qty, l.i.uom)}</b> <small>buy fresh each day</small></> : <><b>{l.p.packs} × {packQty(l.i.pack, l.i.uom)}</b> <small>{qty(l.p.qty, l.i.uom)} · {peso(l.p.cost)}</small></>}</td>
                           <td>
-                            <div className="seg">
-                              <button aria-pressed={st.implemented === true} onClick={() => edit(l, { implemented: true, qty: st.qty === "" || st.implemented === false ? String(l.p.qty) : st.qty })}>Yes</button>
-                              <button aria-pressed={st.implemented === false} onClick={() => edit(l, { implemented: false, qty: st.implemented === true ? "" : st.qty })}>No</button>
-                            </div>
+                            {s ? <Chip cls={s.implemented ? "good" : "warn"}>{s.implemented ? "Matched" : "Different"}</Chip>
+                              : <Chip cls="flat">{l.ended ? "No outcome" : "Awaiting data"}</Chip>}
                           </td>
-                          <td className="n">
-                            <input type="number" min="0" step="any" className="numin" aria-label={`Quantity of ${l.i.name} really ordered`} value={st.qty}
-                              disabled={st.implemented === null} placeholder={st.implemented === null ? "" : "0"} onChange={(e) => edit(l, { qty: e.target.value })} /> <small>{l.i.uom}</small>
-                          </td>
-                          <td className="n">{rec ? `${num(rec.waste, 1)} ${l.i.uom}` : s && s.actual_waste_qty !== null ? `${num(s.actual_waste_qty, 1)} ${l.i.uom}` : <span className="t-flat" data-t="Filled in from the records after the week">–</span>}</td>
-                          <td className="n">{rec ? rec.days : s && s.actual_stockout_days !== null ? s.actual_stockout_days : <span className="t-flat" data-t="Filled in from the records after the week">–</span>}</td>
-                          <td className="n">
-                            <button className="btn pri" disabled={busy === key(l) || st.implemented === null || (!!s && !dirty)} onClick={() => save(l)}>{busy === key(l) ? "Saving…" : s && !dirty ? "Saved" : "Save"}</button>
-                            {s && !dirty && <small>{new Date(s.recorded_at).toLocaleDateString("en", { day: "numeric", month: "short" })}</small>}
-                          </td>
+                          <td className="n">{s ? <>{qty(s.actual_order_qty, l.i.uom)} <small>{l.i.uom}</small></> : <span className="t-flat">–</span>}</td>
+                          <td className="n">{s ? <>{num(s.actual_waste_qty, 1)} <small>{l.i.uom}</small></> : <span className="t-flat">–</span>}</td>
+                          <td className="n">{s ? s.actual_stockout_days : <span className="t-flat">–</span>}</td>
                         </tr>
                       );
                     })}
@@ -272,28 +176,28 @@ export function TrackPage() {
         {ttab === "hist" && (
           <>
             <div className="panel c4">
-              <div className="ph"><h2>Recommendations followed</h2><Info t="Share of all saved records where the recommended order was placed." /></div>
-              {history.length ? <Donut items={[["Followed", sum(history.map((h) => h.yes))], ["Not followed", sum(history.map((h) => h.n - h.yes))]]} colors={["#10B981", "#F59E0B"]} size="auto" center={pct(sum(history.map((h) => h.yes)) / Math.max(1, sum(history.map((h) => h.n))), 0)} sub="followed" label="Recommendations followed" /> : <div className="empty">No decisions recorded yet.</div>}
+              <div className="ph"><h2>Quantity matched to plan</h2><Info t="Share of completed plan lines with recorded purchase quantities within 1% of the recommendation." /></div>
+              {history.length ? <Donut items={[["Matched", sum(history.map((h) => h.matched))], ["Different", sum(history.map((h) => h.n - h.matched))]]} colors={["#10B981", "#F59E0B"]} size="auto" center={pct(sum(history.map((h) => h.matched)) / Math.max(1, sum(history.map((h) => h.n))), 0)} sub="matched" label="Purchase quantities matched to plan" /> : <div className="empty">No completed plan weeks in the warehouse yet.</div>}
             </div>
             <div className="panel c8">
-          <div className="ph"><h2>Decision history</h2></div>
+          <div className="ph"><h2>Warehouse outcome history</h2></div>
           {history.length ? (
             <div className="tablewrap">
               <table>
-                <thead><tr><th>Week of</th><th className="n">Orders recorded</th><th className="n">Followed</th><th className="n">Not followed</th><th className="n">Stockout days</th><th>Last recorded</th></tr></thead>
+                <thead><tr><th>Week of</th><th className="n">Plan lines</th><th className="n">Matched</th><th className="n">Different</th><th className="n">Stockout days</th><th>Data through</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.ws}>
                       <td><b>{fiso(h.ws)}</b> {h.ws.slice(0, 4)}</td>
-                      <td className="n">{h.n}</td><td className="n">{h.yes}</td><td className="n">{h.n - h.yes}</td><td className="n">{h.days}</td>
-                      <td>{new Date(h.last).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</td>
+                      <td className="n">{h.n}</td><td className="n">{h.matched}</td><td className="n">{h.n - h.matched}</td><td className="n">{h.days}</td>
+                      <td>{new Date(h.dataThrough + "T00:00:00").toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          ) : <div className="empty">No decisions recorded yet. Record each order on This week after you place it.</div>}
-          <NoteTip t={(otherPlan ? "Records are kept against the stored Balanced plan. " : "") + "Waste and stockout days fill in once the week's data is uploaded."} />
+          ) : <div className="empty">No completed plan week is covered by the current warehouse snapshot yet.</div>}
+          <NoteTip t={(otherPlan ? "Outcomes are shown against the stored Balanced plan. " : "") + "Quantities, waste and stockout days are derived from warehouse facts; this page does not write tracking data."} />
             </div>
           </>
         )}
