@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDashboardPayload } from "./payload.js";
-import { readTracking } from "./tracking.js";
+import { readTracking, saveTracking, deleteTracking, batchTracking } from "./tracking.js";
 import { liveWeather, weatherAt } from "./weather.js";
 import { login, logout, requireSession } from "./auth.js";
 
@@ -54,18 +54,39 @@ app.get("/api/weather", async (req, res) => {
   }
 });
 
-// Recommendation outcomes are derived from warehouse facts and are read-only.
+// Recommendation tracking (not cached: it changes when a line is saved)
 app.get("/api/tracking", async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
-    res.json(await readTracking(req.query.opt_run_id));
+    res.json(await readTracking());
   } catch (e) {
-    if (e.status) {
-      res.status(e.status).json({ error: e.message });
-    } else {
-      console.error(e);
-      res.status(500).json({ error: "Could not read the tracking records.", detail: e.message });
-    }
+    console.error(e);
+    res.status(500).json({ error: "Could not read the tracking records.", detail: e.message });
+  }
+});
+app.post("/api/tracking", express.json({ limit: "20kb" }), async (req, res) => {
+  try {
+    res.json(await saveTracking(req.body || {}));
+  } catch (e) {
+    if (!e.status) console.error(e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Could not save the record.", detail: e.message });
+  }
+});
+
+app.post("/api/tracking/batch", express.json({ limit: "100kb" }), async (req, res) => {
+  try {
+    res.json(await batchTracking(req.body || {}));
+  } catch (e) {
+    if (!e.status) console.error(e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Nothing was saved.", detail: e.message });
+  }
+});
+app.delete("/api/tracking", express.json({ limit: "5kb" }), async (req, res) => {
+  try {
+    res.json(await deleteTracking(req.body || {}));
+  } catch (e) {
+    if (!e.status) console.error(e);
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Could not undo the record.", detail: e.message });
   }
 });
 
