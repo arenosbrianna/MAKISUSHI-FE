@@ -94,9 +94,12 @@ export function PrepKpis({ F }) {
       <Kpi label="To thaw or prep" value={String(thaw.length)} icon="snow"
         delta={<span>{thaw.filter((r) => r.i.store === "frozen").length} to thaw · {thaw.filter((r) => r.i.store !== "frozen").length} to prep</span>}
         info="When the latest stock count covers the first forecast day, frozen ingredients are marked Thaw and chilled ingredients Prep. Shortfalls and daily market buys go on the buy list." />
-      <Kpi act={{ page: "buy", tab: "plan", patch: { week: 1 }, hint: "This week" }} label="To buy today" value={String(buys.length)} icon="cart" delta={<span>{peso(sum(buys.map((r) => r.buyCost)))} in whole packs, never below the minimum order</span>} />
-      <Kpi label="Staff meals" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>} />
-      <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>stock that would expire unused</span>} />
+      <Kpi act={{ page: "buy", tab: "plan", patch: { week: 1 }, hint: "This week" }} label="To buy today" value={String(buys.length)} icon="cart" delta={<span>{peso(sum(buys.map((r) => r.buyCost)))} estimated cost in whole packs</span>}
+        info="Count of ingredients that need an order or fresh purchase today. The peso amount is the estimated cost of the recommended pack quantities, using recorded ingredient unit costs." />
+      <Kpi label="Staff & other kitchen use" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>}
+        info="Share of tomorrow's total ingredient need attributed to staff meals and other use outside dishes sold. The peso amount values the needed ingredient quantities at standard cost; it is not money paid for meals." />
+      <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>stock that would expire unused</span>}
+        info="Number of dishes suggested for promotion because some ingredient stock may expire before the kitchen uses it." />
     </Kpis>
   );
 }
@@ -119,11 +122,11 @@ export function PrepTable({ F }) {
         <p className="metric-explanation">When the latest stock count covers forecast use, thaw frozen ingredients and prep chilled ingredients. If stock falls short, the plan gives a top-up or order. Daily market items are listed under Buy.</p>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Ingredient</th><th className="n">Needed</th><th className="n">On hand</th><th data-t="Order or Top up: stock is short for tomorrow. Buy: fresh each day. Thaw: move it to the chiller tonight. Prep: covered.">Do</th><th data-t="The dish that uses most of it: units sold in the last 4 weeks, and the 4 weeks before.">Main dish</th><th data-t="Selling less or more: 15% change on the 4 weeks before. Promote: some will expire unused, so push the dish.">Signal</th></tr></thead>
+            <thead><tr><th>Ingredient</th><th className="n" data-t="Forecast quantity needed tomorrow, including staff and other kitchen use where recorded. The ingredient's unit is shown with each amount.">Needed tomorrow</th><th className="n" data-t="Physical quantity currently recorded in stock, in the ingredient's unit.">On hand</th><th data-t="Order or Top up: stock is short for tomorrow. Buy: fresh each day. Thaw: move it to the chiller tonight. Prep: covered.">Do</th><th data-t="The dish that uses most of it: units sold in the last 4 weeks, and the 4 weeks before.">Main dish</th><th data-t="Selling less or more: 15% change on the 4 weeks before. Promote: some will expire unused, so push the dish.">Signal</th></tr></thead>
             <tbody>
               {rows.length ? rows.map((r) => {
                 const a = todo(r), c = dishCheck(r), t = r.top[0];
-                const staffTxt = r.staff > 0 ? ` · dishes ${qty(nice(r.dishNeed, r.i.uom, true), r.i.uom)} + staff meals ${qty(nice(r.staff, r.i.uom, true), r.i.uom)}` : "";
+                const staffTxt = r.staff > 0 ? ` · menu dishes ${qty(nice(r.dishNeed, r.i.uom, true), r.i.uom)} + staff and other kitchen use ${qty(nice(r.staff, r.i.uom, true), r.i.uom)}` : "";
                 const promoTxt = c.push && r.push ? ` · promote ${cleanName(r.push.d.name)}: ${peso(r.extra)} of ${r.i.name} (${Math.round(r.extraShare * 100)}% of the stock) will not be used before it expires; best margin ${peso(r.push.margin)} a plate` : "";
                 const tip = `${r.i.supname} · pack ${packQty(r.i.pack, r.i.uom)} · minimum ${r.i.minpacks || 1} ${(r.i.minpacks || 1) === 1 ? "pack" : "packs"}${staffTxt}${promoTxt}`;
                 return (
@@ -132,7 +135,7 @@ export function PrepTable({ F }) {
                     <td className="n" data-t={`Most likely ${qty(nice(r.total, r.i.uom, true), r.i.uom)} tomorrow; in 8 of 10 days between ${qty(nice(Math.max(0, D.fc[r.i.id].lo[0]) + (forecastHasStaff(r.i.id) ? 0 : r.staff), r.i.uom, false), r.i.uom)} and ${qty(nice(D.fc[r.i.id].hi[0] + (forecastHasStaff(r.i.id) ? 0 : r.staff), r.i.uom, true), r.i.uom)} (the forecast's 80% interval)`}>{qty(nice(r.total, r.i.uom, true), r.i.uom)}</td>
                     <td className="n">{qty(nice(r.on, r.i.uom, false), r.i.uom)}</td>
                     <td style={{ whiteSpace: "nowrap" }} data-t={a.why}><Chip cls={a.cls}>{a.kind}</Chip> {a.text}</td>
-                    <td>{(() => { const d = c.push && r.push ? { name: cleanName(r.push.d.name), u: r.push.d.u, p: r.push.d.p } : t; return d ? <><b>{d.name}</b><small>{num(d.u)} sold{d.p >= 10 ? " · was " + num(d.p) : ""}</small></> : <span className="t-flat">staff meals only</span>; })()}</td>
+                    <td>{(() => { const d = c.push && r.push ? { name: cleanName(r.push.d.name), u: r.push.d.u, p: r.push.d.p } : t; return d ? <><b>{d.name}</b><small>{num(d.u)} sold{d.p >= 10 ? " · was " + num(d.p) : ""}</small></> : <span className="t-flat">staff and other kitchen use only</span>; })()}</td>
                     <td className="sig">{c.push && r.push
                       ? <span data-t={`${peso(r.extra)} of ${r.i.name} would expire by ${fd(r.riskBy)} before it is used. Sell about ${r.plates} more ${r.plates === 1 ? "plate" : "plates"} of ${cleanName(r.push.d.name)} (margin ${peso(r.push.margin)} a plate): make it the day's special, have the counter recommend it, pair it with a drink as a combo, or give a small discount (up to 10%) that keeps the margin.`}><Chip cls="warn">Promote</Chip><small>{peso(r.extra)} by {fd(r.riskBy)}</small></span>
                       : c.cls === "t-bad" ? <Chip cls="bad">▼ Selling less</Chip> : c.cls === "t-good" ? <Chip cls="good">▲ Selling more</Chip> : <span className="t-flat">–</span>}</td>

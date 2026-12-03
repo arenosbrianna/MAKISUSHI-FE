@@ -44,7 +44,7 @@ export function Icon({ name, size = 20 }) {
 const KPI_ICONS = {
   "Ran out": "alert", "Run-out events": "alert", "Demand served": "check", "Demand covered": "check", "Waste": "waste", "Ingredient cost": "percent", "Perishable spend / sales": "percent", "Weekly spend": "coins",
   "Net sales": "coins", "Average per order line": "tag", "Average sales per recorded line": "tag", "Items sold": "bag", "Year-over-year growth": "trendup", "Change vs same days last year": "trendup",
-  "Used in period": "box", "Last 7 days": "clock", "Staff meals": "user", "Busiest day": "calendar",
+  "Used in period": "box", "Last 7 days": "clock", "Staff meals": "user", "Staff & other kitchen use": "user", "Busiest day": "calendar",
   "Next 7 days": "calendar", "Hard to forecast": "alert", "Less predictable": "alert", "Forecast error": "target", "Typical weekly miss": "target",
   "Spoilage · Expiry": "clock", "Waste cost as % of purchase value": "percent", "Waste cost / value received": "percent", "Biggest loss": "fire", "Highest waste cost": "fire",
   "Stock on hand": "box", "Stock value (₱)": "box", "Days on hand": "calendar", "Stock turnover": "repeat", "Stock used monthly": "repeat", "Cost of running out": "coins",

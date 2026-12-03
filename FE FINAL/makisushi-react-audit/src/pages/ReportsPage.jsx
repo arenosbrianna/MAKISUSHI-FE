@@ -38,25 +38,25 @@ function buildReports(F, S) {
   // 1. purchase orders
   {
     const lines = D.plan.filter((p) => set_.has(p.ing) && p.qty > 0).sort((a, b) => (BYID[a.ing].supname < BYID[b.ing].supname ? -1 : BYID[a.ing].supname > BYID[b.ing].supname ? 1 : a.week - b.week));
-    const rows = [["Week", "Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Cost (PHP)", "Delivery", "How"],
+    const rows = [["Week", "Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Estimated plan cost (PHP)", "Delivery", "How"],
       ...lines.map((p) => { const i = BYID[p.ing], a = firstArrival(p.ing, p.week); return [p.week, i.supname, isWalkin(i) ? "walk-in grocery" : i.contact, i.name, p.packs, packQty(i.pack, i.uom), Math.round(p.qty), i.uom, Math.round(p.cost), a ? fiso(a) + " " + a.slice(0, 4) : "", isWalkin(i) ? "buy in store" : "order from supplier"]; })];
     const by = {};
     lines.forEach((p) => { by[p.ing] = (by[p.ing] || 0) + p.cost; });
     const items = Object.entries(by).map(([id, v]) => [BYID[id].name, v, +id]).sort((a, b) => b[1] - a[1]).slice(0, 12);
-    out.push({ id: "orders", title: "Purchasing plan", desc: "The next 14 days of orders by supplier, in whole packs, with cost and delivery date, and the message for each supplier.", rows, file: "purchasing_plan", messages: supplierMessages(F, 1),
-      facts: [["Orders", num(lines.length)], ["Cost", peso(sum(lines.map((p) => p.cost)))], ["Suppliers", num(new Set(lines.map((p) => BYID[p.ing].sup)).size)]],
-      chartTitle: "Purchase value by ingredient, next 14 days",
-      chart: <HBars fill items={items} fmt={peso} axis={kpeso} label="Purchase value by ingredient" labelWidth={170} /> });
+    out.push({ id: "orders", title: "Purchasing plan", desc: "The next 14 days of recommended orders by supplier, in whole packs. Quantity is in the ingredient's unit; cost is an estimate using recorded ingredient costs, not a confirmed bill.", rows, file: "purchasing_plan", messages: supplierMessages(F, 1),
+      facts: [["Orders", num(lines.length)], ["Estimated order cost", peso(sum(lines.map((p) => p.cost)))], ["Suppliers", num(new Set(lines.map((p) => BYID[p.ing].sup)).size)]],
+      chartTitle: "Estimated order cost by ingredient, next 14 days",
+      chart: <HBars fill items={items} fmt={peso} axis={kpeso} label="Estimated order cost by ingredient" labelWidth={170} /> });
   }
   // 2. daily prep
   {
     const pr = prepRows(F);
-    const rows = [["Ingredient", "Storage", "Needed", "For dishes", "For staff meals", "On hand", "Unit", "Buy packs", "Buy quantity", "Cost (PHP)", "Supplier"],
+    const rows = [["Ingredient", "Storage", "Quantity needed", "For menu dishes", "Staff and other kitchen use", "Quantity on hand", "Unit", "Buy packs", "Buy quantity", "Estimated buy cost (PHP)", "Supplier"],
       ...pr.map((r) => [r.i.name, r.i.store, Math.round(r.total), Math.round(r.dishNeed), Math.round(r.staff), Math.round(r.on), r.i.uom, r.packs, Math.round(r.buyQty), Math.round(r.buyCost), r.i.supname])];
     const top = pr.slice().sort((a, b) => b.total * b.i.cost - a.total * a.i.cost).slice(0, 10);
-    out.push({ id: "prep", title: "Daily prep list", desc: "What to thaw, prepare or buy for tomorrow: dishes plus staff meals, in whole packs.", rows, file: "daily_prep",
-      facts: [["To buy", num(pr.filter((r) => r.short || r.fresh).length)], ["To thaw or prepare", num(pr.filter((r) => !r.short && !r.fresh).length)], ["Buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
-      chartTitle: "Needed tomorrow (bars) and on hand (tick), in pesos",
+    out.push({ id: "prep", title: "Daily prep list", desc: "Tomorrow's ingredient quantities for menu dishes and recorded staff/other kitchen use, shown in each ingredient's unit. Order costs are estimates from recorded ingredient costs.", rows, file: "daily_prep",
+      facts: [["To buy", num(pr.filter((r) => r.short || r.fresh).length)], ["To thaw or prepare", num(pr.filter((r) => !r.short && !r.fresh).length)], ["Estimated buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
+      chartTitle: "Estimated value of tomorrow's need and current stock (standard ingredient cost)",
       chart: <HBars fill items={top.map((r) => [r.i.name, r.total * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Needed tomorrow" labelWidth={170}
         marks={[{ vals: top.map((r) => Math.min(r.on * r.i.cost, Math.max(...top.map((x) => x.total * x.i.cost)) * 1.2)), color: "var(--bad)", name: "On hand" }]} /> });
   }
@@ -71,9 +71,9 @@ function buildReports(F, S) {
     const body = rows.slice(1).sort((a, b) => b[1] - a[1]);
     const exp = sum(W.filter(isExp).map((x) => x[2])), tot = sum(W.map((x) => x[2]));
     const rk = rankWithShare(body.slice(0, 10).map((r) => [r[0], r[1]]), sum(body.map((r) => r[1])));
-    out.push({ id: "waste", title: "Waste and expiry", desc: "Waste by ingredient for the period, with spoilage and expiry kept apart.", rows: [rows[0], ...body], file: "waste_expiry", period,
-      facts: [["Waste", peso(tot)], ["Spoilage", peso(tot - exp)], ["Expiry", peso(exp)]],
-      chartTitle: "Waste by ingredient",
+    out.push({ id: "waste", title: "Waste and expiry", desc: "Recorded spoilage and expiry cost by ingredient for the period. Amounts use standard ingredient cost; received value includes regular and emergency purchases.", rows: [rows[0], ...body], file: "waste_expiry", period,
+      facts: [["Waste cost", peso(tot)], ["Spoilage cost", peso(tot - exp)], ["Expiry cost", peso(exp)]],
+      chartTitle: "Estimated waste cost by ingredient",
       chart: body.length ? <HBars fill items={rk.items} notes={rk.notes} fmt={peso} axis={kpeso} label="Waste by ingredient" labelWidth={170} /> : <div className="empty">No waste recorded in this period.</div> });
   }
   // 4. stock status
@@ -82,7 +82,7 @@ function buildReports(F, S) {
     const rows = [["Ingredient", "Quantity on hand", "Unit", "Stock value (PHP)", "Lasts about (days)", "Reorder when below", "Stock goal", "Status", "This week's plan"],
       ...st.map(({ i, st: s }) => [i.name, Math.round(s.close), i.uom, Math.round(s.close * i.cost), s.d >= 99 ? "" : Math.round(s.d), Math.round(s.below), Math.round(s.par), statusText(s), planAction(i)])];
     const least = st.slice().sort((a, b) => a.st.d - b.st.d).slice(0, 12);
-    out.push({ id: "stock", title: "Stock status", desc: "For each ingredient: quantity and value in stock, estimated days it may last, when to reorder, stock goal and status.", rows, file: "stock_status",
+    out.push({ id: "stock", title: "Stock status", desc: "For each ingredient: physical quantity on hand (in its unit), peso value at standard ingredient cost, estimated days it may last, reorder point and stock goal.", rows, file: "stock_status",
       facts: [["Flagged", num(st.filter(({ st: s }) => s.r !== "good" || s.over).length)], ["Stock value", peso(sum(st.map(({ i, st: s }) => s.close * i.cost)))], ["Ingredients", num(st.length)]],
       chartTitle: "Days of stock on hand, least first",
       chart: <HBars fill items={least.map(({ i, st: s }) => [i.name, Math.min(s.d, 30), i.id])} fmt={(v) => (v >= 30 ? "30+ days" : (Math.round(v * 10) / 10) + " days")} axis={(v) => num(v) + " d"} label="Days of stock" labelWidth={170} /> });
@@ -97,7 +97,7 @@ function buildReports(F, S) {
     const rows = [["Menu category", "Net sales (PHP)", "Items sold", "Share of sales", "Change on the period before"],
       ...keys.map((k) => [D.cats[k], Math.round(a[k].n), a[k].q, tot ? Math.round(a[k].n / tot * 1000) / 10 + "%" : "", b[k] && b[k].n > 0 ? Math.round((a[k].n / b[k].n - 1) * 1000) / 10 + "%" : ""])];
     const pn = sum(Object.values(b).map((x) => x.n));
-    out.push({ id: "sales", title: "Sales summary", desc: "Net sales and items sold by menu category for the period, against the period before.", rows, file: "sales_summary", period,
+    out.push({ id: "sales", title: "Sales summary", desc: "Net sales after discounts (in pesos) and the number of individual menu items sold by category, compared with the same-length period before.", rows, file: "sales_summary", period,
       facts: [["Net sales", peso(tot)], ["Items sold", num(sum(Object.values(a).map((x) => x.q)))], ["Change", pn > 0 ? (tot >= pn ? "+" : "−") + Math.abs((tot / pn - 1) * 100).toFixed(1) + "%" : "–"]],
       chartTitle: "Net sales by menu category",
       chart: keys.length ? <HBars fill items={keys.slice(0, 10).map((k) => [D.cats[k], a[k].n])} fmt={peso} axis={kpeso} label="Net sales by category" labelWidth={170}
@@ -110,7 +110,7 @@ function buildReports(F, S) {
       ...F.map((i) => { const f = D.fcRaw[i.id], t = sum(f.y.slice(0, n14)), g = fcRange([i.id], 14); return [i.name, i.uom, Math.round(sum(f.y.slice(0, 7))), Math.round(t), g ? Math.round(t * g.lo) : "", g ? Math.round(t * g.hi) : "", confidence(i.id).label]; })];
     const day = (key, k) => sum(F.map((i) => D.fcRaw[i.id][key][k] * i.cost));
     const x = D.fdates.slice(0, n14).map(fiso);
-    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected ingredient use and a range based on past forecast results. Reliability levels describe past accuracy, not a probability or guarantee.", rows, file: "forecast_14_days",
+    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected ingredient quantities in each item's unit. Historical ranges are based on past forecast results; the chart combines items as peso values at standard ingredient cost. Reliability describes past accuracy, not a probability or guarantee.", rows, file: "forecast_14_days",
       facts: (() => { const ids = F.map((i) => i.id), t7 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, 7)) * i.cost)), t14 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, n14)) * i.cost)), g7 = fcRange(ids, 7), g14 = fcRange(ids, 14), rr = (v, g) => (g ? " (historical range " + peso(Math.round(v * g.lo / 100) * 100) + "–" + peso(Math.round(v * g.hi / 100) * 100) + ")" : "");
         return [["Next 7 days", peso(t7) + rr(t7, g7)], ["Next 14 days", peso(t14) + rr(t14, g14)], ["Window", `${fiso(D.fdates[0])} to ${fiso(D.fdates[n14 - 1])}`]]; })(),
       chartTitle: "Expected use per day, in pesos, with a historical range based on past forecast results",
@@ -118,7 +118,7 @@ function buildReports(F, S) {
   }
   // 7. ingredient use and staff meals
   {
-    const rows = [["Ingredient", "Unit", "Used in the period", "Staff meals and other use outside the menu", "Share", "Value of use (PHP)"]];
+    const rows = [["Ingredient", "Unit", "Total quantity used", "Staff and other kitchen use quantity", "Share of ingredient used", "Total use value (PHP, standard cost)"]];
     const rec = [];
     F.forEach((i) => {
       let u = 0, o = 0;
@@ -129,10 +129,10 @@ function buildReports(F, S) {
     const body = rows.slice(1).sort((a, b) => b[5] - a[5]);
     const tu = sum(rec.map((r) => r.u * r.i.cost)), to = sum(rec.map((r) => r.o * r.i.cost));
     const top = rec.filter((r) => r.o > 0).sort((a, b) => b.o * b.i.cost - a.o * a.i.cost).slice(0, 10);
-    out.push({ id: "use", title: "Ingredient use and staff meals", desc: "What the kitchen used in the period, and how much of it was staff meals and other use outside the menu.", rows: [rows[0], ...body], file: "ingredient_use", period,
-      facts: [["Used", peso(tu)], ["Staff meals", peso(to)], ["Share", pct(tu ? to / tu : 0, 1)]],
-      chartTitle: "Staff meals and other use outside the menu, by ingredient",
-      chart: top.length ? <HBars fill items={top.map((r) => [r.i.name, r.o * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Staff meals by ingredient" labelWidth={170} color="#F59E0B"
+    out.push({ id: "use", title: "Ingredient use and other kitchen use", desc: "Quantities are shown in each ingredient's unit. Use outside menu dishes includes staff meals and other recorded kitchen use; peso values use standard ingredient cost and are not money spent.", rows: [rows[0], ...body], file: "ingredient_use", period,
+      facts: [["Total use value", peso(tu)], ["Staff and other kitchen use value", peso(to)], ["Share of use", pct(tu ? to / tu : 0, 1)]],
+      chartTitle: "Staff and other kitchen use by ingredient (standard-cost value)",
+      chart: top.length ? <HBars fill items={top.map((r) => [r.i.name, r.o * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Staff and other use by ingredient" labelWidth={170} color="#F59E0B"
         notes={top.map((r) => pct(r.u ? r.o / r.u : 0, 0) + " of its use")} /> : <div className="empty">No use outside the menu in this period.</div> });
   }
   // 8. price list

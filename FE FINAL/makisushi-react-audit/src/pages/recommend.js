@@ -42,7 +42,7 @@ export function buildRecommendations(F, wx) {
       push({
         kind: "Hold back", lvl: "flat", what: i.name,
         action: slow ? "No order for 14 days." : "Order less next time.",
-        why: `${peso(st.excessVal)} more than the forecast will use (${daysTxt(st.d)} days of stock).`,
+        why: `About ${peso(st.excessVal)} of stock may exceed forecast use (${daysTxt(st.d)} on hand), valued at standard ingredient cost; this is not cash spent or guaranteed waste.`,
         page: "inv", patch: { itab: "risk", sel: i.id },
       });
     }
@@ -57,7 +57,7 @@ export function buildRecommendations(F, wx) {
       push({
         kind: "Smaller orders", lvl: "flat", what: r.i.name,
         action: expiry ? "Smaller packs, ordered more often." : "Check storage and prep.",
-        why: `${peso(r.o.v)} lost in 90 days, ${pct(r.share, 0)} of received ingredient value (mostly ${expiry ? "expiry" : "spoilage"}).`,
+        why: `${peso(r.o.v)} recorded waste cost in 90 days, ${pct(r.share, 0)} of received ingredient value (mostly ${expiry ? "expiry" : "spoilage"}). Both amounts use standard ingredient cost.`,
         page: "waste", patch: { wtab: "lost" },
       });
     });
@@ -84,7 +84,7 @@ export function buildRecommendations(F, wx) {
       push({
         kind: "Season", lvl: "flat", what: `${mn} ${ym.slice(0, 4)}`,
         action: r > 0 ? `Raise the buffers for ${mn}: busy month.` : `Relax the buffers for ${mn}: quiet month.`,
-        why: `Expected use ${peso(next)}, ${pc(r)} on the average month (${peso(avg)}).`,
+        why: `Expected ingredient-use value ${peso(next)} at standard cost, ${pc(r)} against an average month (${peso(avg)}). This is not a purchase bill.`,
         page: "pred", patch: { ptab: "year" },
       });
     }

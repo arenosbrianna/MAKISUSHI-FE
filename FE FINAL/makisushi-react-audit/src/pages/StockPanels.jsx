@@ -120,10 +120,10 @@ function WeekTable({ sel }) {
   const label = ([start, end]) => start === end - 1 ? fiso(D.fdates[start])
     : `${fiso(D.fdates[start])}–${fiso(D.fdates[end - 1])}`;
   const rows = [
-    ["Expected use", (start, end) => sum(path.use.slice(start, end))],
-    [path.market ? "Planned market buys" : "Planned arrivals", (start, end) => sum(path.del.slice(start, end)) + sum(path.mkt.slice(start, end))],
-    ["Projected shortage", (start, end) => sum(path.short.slice(start, end))],
-    ["Stock left", (_, end) => path.stock[end - 1]],
+    ["Expected use", (start, end) => sum(path.use.slice(start, end)), "Forecast ingredient quantity used during these dates."],
+    [path.market ? "Planned market buys" : "Planned arrivals", (start, end) => sum(path.del.slice(start, end)) + sum(path.mkt.slice(start, end)), "Quantity expected to arrive or be bought during these dates."],
+    ["Projected shortage", (start, end) => sum(path.short.slice(start, end)), "Forecast demand that current stock and planned arrivals cannot cover."],
+    ["Stock left", (_, end) => path.stock[end - 1], "Projected physical quantity remaining at the end of the date range."],
   ];
   const batches = batchesOf(sel.id);
   return (
@@ -131,10 +131,10 @@ function WeekTable({ sel }) {
       <div className="ph"><h2>The plan, week by week</h2></div>
       {periods.length ? <div className="tablewrap">
         <table>
-          <thead><tr><th scope="col">Quantity</th>{periods.map((period) => <th scope="col" key={period[0]} className="n">{label(period)}</th>)}</tr></thead>
+          <thead><tr><th scope="col" data-t={`All amounts are quantities of ${sel.name}, shown in ${sel.uom}.`}>Quantity · {sel.uom}</th>{periods.map((period) => <th scope="col" key={period[0]} className="n">{label(period)}</th>)}</tr></thead>
           <tbody>
-            {rows.map(([title, value]) => (
-              <tr key={title}><th scope="row" style={{ textAlign: "left" }}>{title}</th>
+            {rows.map(([title, value, tip]) => (
+              <tr key={title}><th scope="row" data-t={tip} style={{ textAlign: "left" }}>{title}</th>
                 {periods.map(([start, end]) => {
                   const amount = value(start, end);
                   return <td key={start} className={title === "Projected shortage" && amount > 1e-6 ? "n t-bad" : "n"}>{qty(amount, sel.uom)}</td>;
@@ -148,7 +148,7 @@ function WeekTable({ sel }) {
         <summary>Stock batches and expiry dates</summary>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Expires</th><th className="n">Quantity</th></tr></thead>
+            <thead><tr><th>Expires</th><th className="n" data-t={`Physical quantity remaining in this ${sel.name} stock batch, shown in ${sel.uom}.`}>Quantity · {sel.uom}</th></tr></thead>
             <tbody>{batches.map((b, k) => (
               <tr key={k}><td>{fd(b[4], true)}</td><td className="n">{qty(b[2], sel.uom)}</td></tr>
             ))}</tbody>

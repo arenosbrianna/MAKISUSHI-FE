@@ -60,14 +60,15 @@ function WasteKpis({ F }) {
   const top = Object.entries(byIng).sort((a, b) => b[1] - a[1])[0];
   return (
     <Kpis>
-      <Kpi act={{ page: "waste", tab: "when", hint: "By date" }} label="Spoilage · Expiry" value={peso(spo) + " · " + peso(exp)} info="Spoilage: went bad before expiry. Expiry: kept past its shelf life." />
+      <Kpi act={{ page: "waste", tab: "when", hint: "By date" }} label="Spoilage · Expiry" value={peso(spo) + " · " + peso(exp)}
+        info="Spoilage means it went bad before expiry; expiry means it was kept past its shelf life. Both amounts are estimated cost at standard ingredient cost." />
       <Kpi label="Waste" value={peso(wv)} delta={deltaEl(wv, wvP, (v) => peso(v), true)} spark={wks.map((x) => sum(wasteIn(set_, x.a, x.b).map((z) => z[2])))} sparkColor="var(--warn)"
-        />
+        info="Total recorded spoilage and expiry cost in the selected period, valued at standard ingredient cost. This is not the original purchase bill." />
       <Kpi label="Waste cost / value received" value={sh === null ? "—" : pct(sh, 1)}
-        delta={<span>{sh === null ? "No purchase value in this period" : `${peso(wv)} waste ÷ ${peso(pu)} received`}</span>}
+        delta={<span>{sh === null ? "No ingredient value received in this period" : `${peso(wv)} waste ÷ ${peso(pu)} received`}</span>}
         info="Waste cost as a share of the value of ingredients received in the same period and filters. Receipts, including emergency purchases, are valued at standard ingredient cost." />
       <Kpi act={{ page: "waste", tab: "when", patch: top ? { ing: +top[0], sel: +top[0] } : {}, hint: "Its records" }} label="Highest waste cost" value={top ? BYID[top[0]].name : "–"} delta={<span className="t-flat">{top ? `${peso(top[1])} · ${pct(wv ? top[1] / wv : 0, 0)} of the waste` : "no waste recorded"}</span>}
-        />
+        info="Ingredient with the largest recorded spoilage and expiry cost in the selected period. The amount is valued at standard ingredient cost." />
     </Kpis>
   );
 }
@@ -99,7 +100,7 @@ function WasteWhen({ F }) {
       </div>
       <div className="tablewrap" style={{ maxHeight: 640, overflow: "auto" }}>
         <table>
-          <thead><tr><th>Day it became waste</th><th>Ingredient</th><th>What happened</th><th className="n">Quantity</th><th className="n">Value</th></tr></thead>
+          <thead><tr><th>Day it became waste</th><th>Ingredient</th><th>What happened</th><th className="n" data-t="Amount discarded or spoiled, shown in the ingredient's unit.">Quantity wasted</th><th className="n" data-t="Estimated waste cost at standard ingredient cost, in pesos.">Waste cost (₱)</th></tr></thead>
           <tbody>
             {W.length ? W.slice(0, 300).map((x, k) => {
               const i = BYID[x[1]];
@@ -157,15 +158,15 @@ export function WastePage({ F }) {
       {tab === "when" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}><WasteWhen F={F} /></div>}
       {tab === "where" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}>
         <div className="panel c7">
-          <div className="ph"><h2>Where most of the waste comes from</h2></div>
+          <div className="ph"><h2>Where most of the waste comes from</h2><Info t="Bars show the recorded cost of spoiled and expired ingredients, valued at standard ingredient cost. The sections split each ingredient's total by waste type." /></div>
           {ingTot.length ? <StackH items={topW.map(([name, , id]) => [name, id])} series={stackW} fmt={(v) => peso(v)} axis={(v) => "₱" + num(v)} label="Waste by ingredient and type" labelWidth={150} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No waste recorded in this period.</div>}
         </div>
         <div className="panel c5">
-          <div className="ph"><h2>Stock by days left, today</h2><Info t="Stock on hand by days left before expiry. Near-expiry alerts go to Telegram." /></div>
+          <div className="ph"><h2>Stock by days left, today</h2><Info t="Value of stock on hand, grouped by days until expiry and valued at standard ingredient cost. Near-expiry alerts go to Telegram." /></div>
           <HBars fill items={buckets.map((b, k) => [b.label, b.v, k, k === 0 ? "var(--bad)" : k === 1 ? "#F59E0B" : "var(--accent)"])} fmt={(v) => peso(v)} axis={(v) => (v >= 1000 ? "₱" + num(v / 1000) + "k" : "₱" + num(v))} label="Stock value by days left" labelWidth={110} />
         </div>
         <div className="panel c7">
-          <div className="ph"><h2>Spoilage and expiry</h2>{longW && <AggSeg S={S} set={set} />}<Info t="Spoilage: went bad before expiry. Expiry: kept past its shelf life." /></div>
+          <div className="ph"><h2>Spoilage and expiry</h2>{longW && <AggSeg S={S} set={set} />}<Info t="Spoilage means it went bad before expiry; expiry means it was kept past its shelf life. Chart amounts are estimated cost at standard ingredient cost." /></div>
           {rsnUsed.length ? (
             <StackCols keys={bk.keys} series={rsnUsed.map((r) => ({ ...r, name: r.name + " · " + peso(sum(r.vals)) }))} fmt={(v) => peso(v)} axis={(v) => "₱" + num(v)} label="Waste by reason" w={900} />
           ) : <div className="empty">No waste recorded in this period.</div>}

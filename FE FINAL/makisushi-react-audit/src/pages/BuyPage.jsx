@@ -34,7 +34,7 @@ export function PriceList({ F, exp }) {
   const per = (i) => (i.uom === "g" ? [i.cost * 1000, "kg"] : i.uom === "ml" ? [i.cost * 1000, "litre"] : [i.cost, i.uom === "pc" ? "piece" : i.uom]);
   const groups = {};
   F.forEach((i) => { (groups[i.sup] || (groups[i.sup] = { s: i, rows: [] })).rows.push(i); });
-  const expRows = [["Supplier", "Contact", "Ingredient", "Pack", "Price per pack (PHP)", "Price per unit (PHP)", "Unit", "Minimum order (packs)", "Delivery"]];
+  const expRows = [["Supplier", "Contact", "Ingredient", "Pack", "Price per pack (PHP)", "Cost per ingredient unit (PHP)", "Unit", "Minimum order (packs)", "Delivery"]];
   const sorted = Object.values(groups).sort((a, b) => (a.s.supname < b.s.supname ? -1 : 1));
   const body = sorted.map((g) => {
     const walk = isWalkin(g.s), wait = (i) => (walk ? "Walk-in" : i.lead === 0 ? "Same day" : i.lead + (i.lead === 1 ? " day" : " days") + " after ordering");
@@ -65,12 +65,12 @@ export function PriceList({ F, exp }) {
     <div className="panel c12">
       <div className="ph">
         <h2>Price list</h2>
-        <Info t="The price of each ingredient and how it is sold. The plan costs every order with it." />
+        <Info t="Recorded supplier pack prices and cost per ingredient unit. Recommended order costs use these prices as estimates; actual supplier bills may differ." />
         <button className="linkbtn noprint" style={{ margin: 0 }} onClick={() => exp.current.onExport("prices")}>Export</button>
       </div>
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Ingredient</th><th>Sold as</th><th className="n">Price per pack</th><th className="n">Price per unit</th><th className="n">Minimum order</th><th>Delivery</th></tr></thead>
+          <thead><tr><th>Ingredient</th><th>Sold as</th><th className="n" data-t="Recorded price for one supplier pack, in pesos.">Price per pack (₱)</th><th className="n" data-t="Recorded ingredient cost for one unit in the Sold as column, calculated from the pack price.">Cost per unit (₱)</th><th className="n" data-t="Smallest number of packs the supplier accepts for an order.">Minimum order</th><th>Delivery</th></tr></thead>
           {body.length ? body : <tbody><tr><td colSpan={6} className="empty">No ingredients match these filters.</td></tr></tbody>}
         </table>
       </div>
@@ -127,7 +127,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
   all.forEach((l) => { (groups[l.i.sup] || (groups[l.i.sup] = { sup: l.i, rows: [] })).rows.push(l); });
   const total = sum(all.map(cost)), nPacks = sum(all.filter((l) => !isDaily(l)).map(packsOf));
   const ordered = all.filter((l) => qtyOf(l) > 0), hiddenN = all.length - ordered.length;
-  const expRows = [["Supplier", "Ingredient", "Packs, week 1", "Packs, week 2", "Quantity", "Unit", "Cost (PHP)"]];
+  const expRows = [["Supplier", "Ingredient", "Packs, week 1", "Packs, week 2", "Quantity", "Unit", "Estimated cost (PHP)"]];
   const body = Object.values(groups).sort((a, b) => sum(b.rows.map(cost)) - sum(a.rows.map(cost))).map((g) => {
     const rows = (S.allrows ? g.rows : g.rows.filter((l) => qtyOf(l) > 0)).sort((a, b) => cost(b) - cost(a));
     if (!rows.length) return null;
@@ -163,7 +163,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
         </div>
         <div className="tablewrap">
           <table>
-            <thead><tr><th>Ingredient</th><th className="n">Packs, week 1</th><th className="n">Packs, week 2</th><th className="n">Quantity</th><th className="n">Purchase value</th></tr></thead>
+            <thead><tr><th>Ingredient</th><th className="n" data-t="Number of supplier packs recommended for week 1.">Packs, week 1</th><th className="n" data-t="Number of supplier packs recommended for week 2.">Packs, week 2</th><th className="n" data-t="Total quantity to order across both weeks; the ingredient's unit is shown beside the number.">Quantity to order</th><th className="n" data-t="Estimated cost of the recommended quantity using recorded ingredient costs; the supplier's final bill may differ.">Estimated cost (₱)</th></tr></thead>
             {body.length ? <>{body}<tbody><tr className="hl"><td><b>Total</b></td><td className="n" colSpan={2}><b>{num(nPacks)} packs</b></td><td className="n">{ordered.length} ingredients</td><td className="n"><b>{peso(total)}</b></td></tr></tbody></> : <tbody><tr><td colSpan={5} className="empty">No ingredients match these filters.</td></tr></tbody>}
           </table>
         </div>
@@ -171,7 +171,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
         <NoteTip t={'The plan covers 14 days and is redone every week. Choose "This week" or "Next week" to place orders.'} />
       </div>
       <div className="panel c4">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The switch changes the budget the bars compare against, not the orders." /></div>
+        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The bars compare estimated order cost, using recorded ingredient costs, with the selected budget. The switch changes the comparison target, not the recommended orders." /></div>
         <BulletBar value={total} target={bud14} big={peso(total)} sub={"14-day plan vs 14-day budget " + peso(bud14)} fmt={kpeso} />
         {bc && <BulletBar value={bc.month_total_php} target={cmpBud} big={peso(bc.month_total_php)} sub={monthName(bc.month) + " so far + this week's orders vs monthly budget " + peso(cmpBud)} fmt={kpeso} />}
         <SupplierDonut F={F} weeks={[1, 2]} title="Spend by supplier, 14 days" />
@@ -260,7 +260,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
     };
   });
   const copy = (key, walk) => copyText(msgs.current[key] || "", walk, toast);
-  exp.current.orders = [["Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Cost (PHP)", "Date", "Week", "How"], ...expRows];
+  exp.current.orders = [["Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Estimated cost (PHP)", "Date", "Week", "How"], ...expRows];
   const body = blocks.filter(Boolean).sort((a, b) => b.total - a.total).map((b) => b.html);
   const toggle = hiddenN || S.allrows ? (
     <button className="linkbtn noprint" onClick={() => set({ allrows: !S.allrows })}>
@@ -293,7 +293,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
         {toggle}
       </div>
       <div className="panel c4">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The switch changes the budget the bars compare against, not the orders." /></div>
+        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="Bars show estimated order cost, using recorded ingredient costs, compared with this week's budget. The switch changes the comparison target, not the recommended orders." /></div>
         <BulletBar value={wkSpend} target={wkb} big={peso(wkSpend)} sub={`This week vs weekly budget ${peso(wkb)}`} fmt={kpeso} />
         {bc && <BulletBar value={bc.month_total_php} target={cmpBud} pace={pace} big={peso(bc.month_total_php)}
           sub={`${monthName(bc.month)} so far + this week's orders vs monthly budget ${peso(cmpBud)}`} fmt={kpeso} />}
@@ -316,7 +316,7 @@ function PrioritySwitch({ set }) {
       {PRIORITIES.map((p) => {
         const id = PRIO_RUN(p.key), run = (D.planRuns || []).find((r) => r.id === id), on = id === cur;
         return (
-          <button key={p.key} type="button" role="radio" aria-checked={on} data-t={"Planning target, not a guarantee. In the past-year replay: " + num(p.episodes) + " run-out events and " + peso(p.expiry) + " waste. Historical ordering: " + num(H.episodes) + " run-out events and " + peso(H.expiry) + " waste."} className={"prio-opt" + (on ? " on" : "")} disabled={!run} onClick={() => set({ planRun: id })}>
+          <button key={p.key} type="button" role="radio" aria-checked={on} data-t={"Planning target, not a guarantee. In the past-year replay: " + num(p.episodes) + " run-out events and " + peso(p.expiry) + " estimated expiry cost. Historical ordering: " + num(H.episodes) + " run-out events and " + peso(H.expiry) + " expiry cost. The 14-day amount is the estimated order cost using recorded ingredient costs."} className={"prio-opt" + (on ? " on" : "")} disabled={!run} onClick={() => set({ planRun: id })}>
             <span className="po-h"><b>{p.label}</b>{p.recommended && <Chip cls="good">Recommended</Chip>}{on && <Chip cls="flat">Loaded</Chip>}</span>
             <span className="po-s">{levelLabel(run ? run.level : 0)} planning target</span>
             <span className="po-row"><span className="po-n"><b>{num(p.episodes)}</b> run-out events</span><span className="po-n"><b>{peso(p.expiry)}</b> waste in a year</span><span className="po-n"><b>{run ? peso(run.purchase_php) : "–"}</b> 14 days</span></span>
@@ -352,7 +352,7 @@ function ServiceLevelPanel({ set }) {
           <Info t={"Each target is a planning setting for the stock buffer, not a promise of actual coverage. Results replay the past year (" + SL.period + ") against historical ordering; future results may differ. Click a row to load its 14-day plan."} /></div>
         <div className="tablewrap fitc">
           <table>
-            <thead><tr><th>Planning target</th><th className="n" data-t="Count of times an ingredient ran out in the replay; not the number of days without stock.">Run-out events</th><th className="n">Estimated expiry cost</th><th className="n" data-t="One-year replay estimate: planned purchase cost + emergency-purchase cost and premium − the change in stock value (ending minus starting) + estimated lost margin. Compare plans; this is not an actual bill or a guarantee of future spending.">Estimated net cost</th></tr></thead>
+            <thead><tr><th>Planning target</th><th className="n" data-t="Count of times an ingredient ran out in the replay; not the number of days without stock.">Run-out events</th><th className="n" data-t="Estimated value of ingredients that expired during the one-year replay, at standard ingredient cost.">Estimated expiry cost</th><th className="n" data-t="One-year replay estimate: planned purchase cost + emergency-purchase cost and premium − the change in stock value (ending minus starting) + estimated lost margin. Compare plans; this is not an actual bill or a guarantee of future spending.">Estimated net cost</th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.run.id} className={"click" + (r.run.id === cur ? " sel" : "")} onClick={() => set({ planRun: r.run.id })}>
@@ -376,9 +376,9 @@ function ServiceLevelPanel({ set }) {
         <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Lower or equal expiry cost" : "Higher expiry cost than before"}</Chip></div>
         <dl className="facts">
           <dt data-t="Number of ingredient run-out events in the past-year replay; one event is not the same as one day without stock.">Run-out events</dt><dd><b>{num(bt.episodes)}</b> <small>historical {num(H.episodes)}</small></dd>
-          <dt>Estimated expiry cost</dt><dd><b>{peso(bt.expiry)}</b> <small>before {peso(H.expiry)}</small></dd>
+          <dt data-t="Estimated value of ingredients that expired during the one-year replay, at standard ingredient cost.">Estimated expiry cost</dt><dd><b>{peso(bt.expiry)}</b> <small>historical {peso(H.expiry)}</small></dd>
           <dt data-t="Share of demand that was actually met in the past-year replay. This is an observed result, not the planning target.">Demand covered</dt><dd><b>{pct(bt.fill, 1)}</b> <small>historical {pct(H.fill, 1)}</small></dd>
-          <dt>Next 14 days</dt><dd><b>{peso(D.opt.purchase_php || sum(D.plan.map((p) => p.cost)))}</b> <small>{num(sum(D.plan.map((p) => p.packs)))} packs</small></dd>
+          <dt data-t="Estimated cost of the selected plan's recommended purchases for the next 14 days, using recorded ingredient costs; not an actual supplier bill.">Estimated order cost · 14 days</dt><dd><b>{peso(D.opt.purchase_php || sum(D.plan.map((p) => p.cost)))}</b> <small data-t="Total number of supplier or market packs in the selected 14-day order plan.">{num(sum(D.plan.map((p) => p.packs)))} packs</small></dd>
         </dl>
       </div>
       <div className="panel c6">

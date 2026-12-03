@@ -26,8 +26,8 @@ export function TodayActions({ F }) {
   const ex = F.map((i) => ({ i, v: Math.max(0, series(i.id).close[LAST] - sum(D.fc[i.id].y.slice(0, Math.min(Math.min(i.shelf, 14), fdays)))) * i.cost }))
     .filter((e) => e.v > 0).sort((a, b) => b.v - a.v);
   const open = (page, patch) => { if (patch) set(patch); goto(page); };
-  const card = (cls, head, main, sub, page, patch) => (
-    <button className={cls} onClick={() => open(page, patch)}>
+  const card = (cls, head, main, sub, page, patch, tip) => (
+    <button className={cls} data-t={tip || undefined} onClick={() => open(page, patch)}>
       <div className="h">{head}</div><div className="m">{main}</div><div className="s">{sub}</div>
     </button>
   );
@@ -36,13 +36,17 @@ export function TodayActions({ F }) {
   return (
     <div className="todo" aria-label="Today's actions">
       {card(buys.length ? "g" : "", "1 · Buy", buys.length ? `${buys.length} ingredients · ${peso(buyCost)}` : "Nothing to order",
-        largestBuy ? `Largest: ${BYID[largestBuy.ing].name}` : "", "buy", { btab: "orders" })}
+        largestBuy ? `Largest: ${BYID[largestBuy.ing].name}` : "", "buy", { btab: "orders" },
+        "Count of selected ingredients in this week's order plan. The peso amount is the estimated cost of the recommended quantities, valued using recorded ingredient costs; supplier totals may differ.")}
       {card(outs.length ? "b" : "g", "2 · Watch", outs.length ? `${outs.length} could run out` : "Nothing should run out",
-        outs.length ? `${outs[0].i.name} by ${fiso(D.fdates[outs[0].k])}` : "", "inv", { itab: "risk", sel: outs.length ? outs[0].i.id : 0 })}
+        outs.length ? `${outs[0].i.name} by ${fiso(D.fdates[outs[0].k])}` : "", "inv", { itab: "risk", sel: outs.length ? outs[0].i.id : 0 },
+        `Count of selected ingredients whose forecast shows stock running out within the next ${fdays} days if the plan is followed.`)}
       {card(bc && bc.month_total_php > bc.monthly_budget_php * 0.9 ? "w" : "g", "3 · Budget", bc ? `${peso(bc.month_total_php)} of ${peso(bc.monthly_budget_php)}` : "–",
-        bc ? `${Math.round(bc.month_total_php / bc.monthly_budget_php * 100)}% of the month's budget` : "", "buy", { btab: "plan" })}
+        bc ? `${Math.round(bc.month_total_php / bc.monthly_budget_php * 100)}% of the month's budget` : "", "buy", { btab: "plan" },
+        "Estimated monthly purchase-plan cost compared with the monthly budget. This is a plan estimate, not a record of money already spent.")}
       {card(ex.length && ex[0].v > 500 ? "w" : "g", "4 · Trim orders", ex.length ? `${peso(sum(ex.map((e) => e.v)))} extra stock` : "Stock matches forecast",
-        ex.length ? `Most extra: ${ex[0].i.name}` : "", "inv", { itab: "risk" })}
+        ex.length ? `Most extra: ${ex[0].i.name}` : "", "inv", { itab: "risk" },
+        "Estimated standard-cost value of current stock above forecast use before its shelf life. It is not cash spent or guaranteed waste.")}
     </div>
   );
 }
@@ -112,7 +116,7 @@ function attentionItems(F) {
   // waste in the last 7 days against the usual share over the last year
   const share = (a, b) => { const p = purchaseValue(ids, a, b); return p ? sum(wasteIn(set_, a, b).map((x) => x[2])) / p : 0; };
   const s7 = share(LAST - 6, LAST), s365 = share(Math.max(0, LAST - 364), LAST);
-  if (s365 > 0 && s7 > s365 * 1.5) out.push({ lvl: "warn", what: "Waste", detail: `${pct(s7, 1)} of buys this week · usual ${pct(s365, 1)}`, page: "waste", patch: { wtab: "lost" } });
+  if (s365 > 0 && s7 > s365 * 1.5) out.push({ lvl: "warn", what: "Waste", detail: `${pct(s7, 1)} of ingredient value received this week · usual ${pct(s365, 1)}`, page: "waste", patch: { wtab: "lost" } });
   // data not updated for more than 2 days (the date only, no count of days)
   const age = Math.floor((Date.now() - (D0 + LAST * 864e5)) / 864e5);
   if (age > 2) out.push({ lvl: "warn", what: "Data", detail: `Not updated since ${fdAsOf(LAST)}`, page: null });
@@ -144,7 +148,7 @@ function OrdersThisWeek({ F }) {
       <div className="ph">
         <h2>Orders this week</h2>
         {lines.length > 0 && <Chip cls="flat">{peso(total)}</Chip>}
-        <Info t="Each supplier's order, with the day to place it so it arrives in time." />
+        <Info t="Each supplier's recommended order and the day to place it so it arrives in time. Peso amounts are estimated order costs using recorded ingredient costs, not confirmed supplier bills." />
       </div>
       {rows.length || market.length ? (
         <ul className="attn">
@@ -182,7 +186,7 @@ function insights(F) {
   const w28 = wasteIn(set_, LAST - 27, LAST), byI = {};
   w28.forEach((x) => { byI[x[1]] = (byI[x[1]] || 0) + x[2]; });
   const top = Object.entries(byI).sort((x, y) => y[1] - x[1])[0], pu = purchaseValue(ids, LAST - 27, LAST);
-  if (top) out.push({ tone: "warn", text: "Waste " + pct(pu ? sum(w28.map((x) => x[2])) / pu : 0, 1) + " of buys in 4 weeks, most from " + short(BYID[top[0]].name) });
+  if (top)   out.push({ tone: "warn", text: "Waste cost " + pct(pu ? sum(w28.map((x) => x[2])) / pu : 0, 1) + " of ingredient value received in 4 weeks, most from " + short(BYID[top[0]].name) });
   const bc = D.opt.budget_check;
   if (bc) out.push({ tone: bc.month_total_php > bc.monthly_budget_php ? "bad" : "good", text: (bc.month_total_php > bc.monthly_budget_php ? "Plan is over the monthly budget" : "Plan is within the monthly budget") + " (" + pct(bc.month_total_php / bc.monthly_budget_php, 0) + ")" });
   return out;
@@ -193,17 +197,22 @@ function tiles(F) {
   const ids = F.map((i) => i.id), set_ = new Set(ids), out = [];
   const net = (a, b) => sum(D.sales.filter((r) => r[0] >= a && r[0] <= b).map((r) => r[3]));
   const s28 = net(LAST - 27, LAST), p28 = net(LAST - 55, LAST - 28), g = p28 > 0 ? s28 / p28 - 1 : null;
-  out.push({ value: kpeso(s28), label: "Sales, 4 weeks" + (g === null ? "" : " · " + (g >= 0 ? "▲ " : "▼ ") + Math.abs(g * 100).toFixed(1) + "%"), tone: g === null ? "" : g >= 0 ? "good" : "bad", tip: "Last 4 weeks against the 4 weeks before (" + kpeso(p28) + ")" });
+  out.push({ value: kpeso(s28), label: "Sales, 4 weeks" + (g === null ? "" : " · " + (g >= 0 ? "▲ " : "▼ ") + Math.abs(g * 100).toFixed(1) + "%"), tone: g === null ? "" : g >= 0 ? "good" : "bad", tip: "Net sales after discounts for the latest 4 weeks, compared with the 4 weeks before. This is sales, not profit (" + kpeso(p28) + " earlier)." });
   const risk = F.map((i) => ({ i, k: runOutDay(i.id, true) })).filter((o) => o.k >= 0).sort((x, y) => x.k - y.k);
-  out.push({ value: String(risk.length), label: "Could run out", tone: risk.length ? "bad" : "good", tip: risk.slice(0, 6).map((o) => o.i.name).join(", ") });
+  out.push({ value: String(risk.length), label: "Could run out", tone: risk.length ? "bad" : "good", tip: risk.length
+    ? `Count of selected ingredients forecast to run out within the next ${D.fdates.length} days if the plan is followed: ${risk.slice(0, 6).map((o) => o.i.name).join(", ")}.`
+    : `No selected ingredient is forecast to run out within the next ${D.fdates.length} days if the plan is followed.` });
   const w28 = sum(wasteIn(set_, LAST - 27, LAST).map((x) => x[2])), pu28 = purchaseValue(ids, LAST - 27, LAST);
-  out.push({ value: kpeso(w28), label: "Waste, 4 weeks · " + pct(pu28 ? w28 / pu28 : 0, 1) + " of buys", tone: "warn" });
+  out.push({ value: kpeso(w28), label: "Waste, 4 weeks · " + pct(pu28 ? w28 / pu28 : 0, 1) + " of received value", tone: "warn",
+    tip: "Recorded spoilage and expiry cost for the latest 4 weeks, divided by the value of ingredients received. Both are valued at standard ingredient cost; emergency purchases are included." });
   const plan = D.opt.purchase_php || sum(D.plan.map((p) => p.cost));
-  out.push({ value: kpeso(plan), label: "Plan, next 14 days" });
+  out.push({ value: kpeso(plan), label: "Planned orders, next 14 days",
+    tip: "Estimated cost of the selected ingredient order plan for the next 14 days, using recorded ingredient costs. It is not actual spending." });
   const bc = D.opt.budget_check;
-  if (bc) out.push({ value: pct(bc.month_total_php / bc.monthly_budget_php, 0), label: "Of the month's budget", tone: bc.month_total_php > bc.monthly_budget_php * 0.9 ? "warn" : "good", tip: peso(bc.month_total_php) + " of " + peso(bc.monthly_budget_php) });
+  if (bc) out.push({ value: pct(bc.month_total_php / bc.monthly_budget_php, 0), label: "Of the month's budget", tone: bc.month_total_php > bc.monthly_budget_php * 0.9 ? "warn" : "good",
+    tip: "Estimated monthly purchase-plan cost (" + peso(bc.month_total_php) + ") compared with the monthly budget (" + peso(bc.monthly_budget_php) + "). This is a plan estimate, not money already spent." });
   const use = sum(ids.map((id) => sum(D.series[id].use.slice(LAST - 27)) * BYID[id].cost)), staff = sum(ids.map((id) => sum(D.series[id].off.slice(LAST - 27)) * BYID[id].cost));
-  if (use > 0) out.push({ value: pct(staff / use, 0), label: "Staff meals, of use", tip: peso(staff) + " in 4 weeks" });
+  if (use > 0) out.push({ value: pct(staff / use, 0), label: "Staff & other kitchen use, 4 weeks", tip: "Recorded ingredient use not matched to dishes sold, including staff meals. " + peso(staff) + " at standard ingredient cost, or this share of all recorded use; not money spent on meals." });
   return out;
 }
 
@@ -250,14 +259,14 @@ export function TodayPage({ F }) {
         </div>
         <OrdersThisWeek F={F} />
         <div className="panel c6">
-          <div className="ph"><h2>Spend per {unit}</h2>{long && <AggSeg S={S} set={set} />}</div>
+          <div className="ph"><h2>Spend per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t="Bars show the recorded value of ingredient purchases in each period, using standard ingredient cost. They are not total restaurant spending or confirmed supplier payments." /></div>
           <ComboChart x={wx} h={200} yfmt={kpeso} bars={[{ vals: wBuy, color: "var(--accent)", name: "Bought", fmt: peso }]} refs={unit === "week" ? [{ y: wkBudget, label: "", color: "var(--bad)" }] : unit === "month" ? [{ y: M.budget.Base, label: "", color: "var(--bad)" }] : []} />
           {unit === "week" && <div className="legend"><span><i style={{ background: "var(--bad)" }} />Weekly budget {kpeso(wkBudget)} (each bar is one week)</span>{partNote(wks) && <span>{partNote(wks)}</span>}</div>}
           {unit === "month" && <div className="legend"><span><i style={{ background: "var(--bad)" }} />Monthly budget {kpeso(M.budget.Base)} (each bar is one month)</span>{partNote(wks) && <span>{partNote(wks)}</span>}</div>}
           {unit !== "week" && unit !== "month" && partNote(wks) && <div className="legend"><span>{partNote(wks)}</span></div>}
         </div>
         <div className="panel c6">
-          <div className="ph"><h2>Waste per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t={unit === "year" ? "Waste at standard cost." : "Waste at standard cost. The line averages each bar with the 3 before it."} /></div>
+          <div className="ph"><h2>Waste per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t={unit === "year" ? "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost." : "Recorded spoilage and expiry cost in each period, valued at standard ingredient cost. The line averages each bar with the 3 before it."} /></div>
           <ComboChart x={wx} h={200} yfmt={kpeso} bars={[{ vals: wWaste, color: "#CC7A2E", name: "Waste", fmt: peso }]}
             lines={unit === "year" ? [] : [{ vals: wWaste.map((_, k) => (k < 3 ? null : sum(wWaste.slice(k - 3, k + 1)) / 4)), color: "#7C2D12", name: avgName, fmt: peso, w: 2.4, nodots: true }]} />
           <div className="legend"><span><i style={{ background: "#CC7A2E" }} />Waste</span>{unit !== "year" && <span><i style={{ background: "#7C2D12" }} />{avgName[0].toUpperCase() + avgName.slice(1)}</span>}{partNote(wks) && <span>{partNote(wks)}</span>}</div>

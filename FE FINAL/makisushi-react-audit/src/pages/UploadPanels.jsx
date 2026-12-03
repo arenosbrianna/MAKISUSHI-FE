@@ -3,7 +3,7 @@ import { useState } from "react";
 import { D, LAST, fd } from "../lib/model.js";
 import { peso, num, pct, qty, sum } from "../lib/format.js";
 import { ComboChart } from "../components/Charts.jsx";
-import { Kpi, Kpis, Chip, Legend, BarRows } from "../components/ui.jsx";
+import { Kpi, Kpis, Chip, Legend, BarRows, Info } from "../components/ui.jsx";
 import { analyzeUpload, reconcile, saveUpload, upSalesData, upForecastData, cleanName, isMgmt } from "../lib/upload.js";
 import { useApp } from "../AppContext.js";
 
@@ -108,7 +108,7 @@ export function UploadSalesPanel({ up }) {
         </Kpis>
         <div className="grid">
           <div className="panel c8" style={{ boxShadow: "none" }}>
-            <div className="ph"><h2>{data.weekly ? "Net sales per week" : "Net sales per day"}</h2></div>
+            <div className="ph"><h2>{data.weekly ? "Net sales per week" : "Net sales per day"}</h2><Info t="Amounts are net sales after discounts, in pesos. The chart compares the uploaded file with dashboard sales for the same dates." /></div>
             <ComboChart x={c.x} h={230} yfmt={(q) => "₱" + num(q / 1000) + "k"}
               {...(v
                 ? { lines: [{ vals: c.up, color: "var(--accent)", name: "Uploaded file", fmt: peso }, { vals: c.ex, color: "var(--series2)", dash: true, name: "Dashboard's sales", fmt: peso }] }
@@ -116,7 +116,7 @@ export function UploadSalesPanel({ up }) {
             <Legend items={[["Uploaded file", "var(--accent)"], ["Dashboard's own sales (same days)", "var(--series2)"]]} />
           </div>
           <div className="panel c4" style={{ boxShadow: "none" }}>
-            <div className="ph"><h2>Top items in the file</h2></div>
+            <div className="ph"><h2>Top items in the file</h2><Info t="Bars rank menu items by net sales after discounts, in pesos, in the uploaded file." /></div>
             <BarRows items={data.topRows} fmt={(x) => peso(x)} color="var(--accent)" />
           </div>
         </div>
@@ -155,8 +155,9 @@ export function UploadForecastPanel({ up }) {
     <div className="panel c12 pb-scroll">
       <div className="ph">
         <h2>Check the forecast against your sales</h2>
+        <Info t="Expected and actual ingredient use are converted to peso values at standard ingredient cost so different units can be compared." />
         <Chip cls="warn">Check only</Chip>
-        <Chip cls={d.miss <= 0.25 ? "good" : "warn"}>Daily miss on these days: {pct(d.miss, 0)}</Chip>
+        <Chip cls={d.miss <= 0.25 ? "good" : "warn"} data-t="Sum of each day's absolute difference between expected and actual ingredient-use value, divided by total actual-use value for these days. Values use standard ingredient cost.">Daily miss on these days: {pct(d.miss, 0)}</Chip>
       </div>
       <div className="note" style={{ margin: "0 0 10px" }}>{days.length} day{days.length === 1 ? "" : "s"} from your file ({fd(days[0])} to {fd(days[days.length - 1])}), turned into ingredient use with the recipes and yields. The plan is not re-run from this file.</div>
       <ComboChart x={days.map((x) => fd(x))} h={220} yfmt={(q) => "₱" + num(q)}
@@ -165,7 +166,7 @@ export function UploadForecastPanel({ up }) {
       <Legend items={[["Used, from your sales (₱)", "var(--accent)"], ["What was expected (₱)", "var(--warn)"]]} />
       <div className="tablewrap" style={{ marginTop: 10 }}>
         <table>
-          <thead><tr><th>Ingredient</th><th className="n">Expected</th><th className="n">From your sales</th><th>How the forecast did</th></tr></thead>
+          <thead><tr><th>Ingredient</th><th className="n" data-t="Forecast quantity for the ingredient, in the unit shown beside each amount.">Expected</th><th className="n" data-t="Estimated quantity used from the uploaded sales, using the ingredient recipe and yield; shown in the ingredient's unit.">From your sales</th><th>How the forecast did</th></tr></thead>
           <tbody>{tr}</tbody>
         </table>
       </div>

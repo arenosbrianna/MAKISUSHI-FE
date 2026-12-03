@@ -176,7 +176,8 @@ export function SalesPage({ F }) {
           <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} info="Sales after discounts, before ingredient and other operating costs." onGo={goto} />
           <Kpi label="Average sales per recorded line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
             info="Net sales divided by recorded menu-item lines. This is not the average customer receipt." onGo={goto} />
-          <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""} onGo={goto} />
+          <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""}
+            info="Total individual menu items sold in the selected period. This is not the number of receipts or unique dishes." onGo={goto} />
           <Kpi label="Change vs same days last year" value={yoy === null ? "–" : (yoy >= 0 ? "+" : "−") + Math.abs(yoy * 100).toFixed(1) + "%"}
             delta={<span className="t-flat">{yoy === null ? "no earlier year in the data" : yLab(curW.a, curW.b) + " against " + yLab(prevW.a, prevW.b)}</span>}
             info="Against the same days a year earlier." onGo={goto} />
@@ -187,12 +188,12 @@ export function SalesPage({ F }) {
         {tab === "overview" && (
           <>
             <div className="panel c8">
-              <div className="ph"><h2>Sales trend{trendLines.length > 1 ? " by year" : ""}</h2><Info t="One line per year over the same days. A year the data does not cover is left out." /></div>
+              <div className="ph"><h2>Sales trend{trendLines.length > 1 ? " by year" : ""}</h2><Info t="Amounts are net sales after discounts, in pesos. Each line shows the same days across years; years the data does not cover are left out." /></div>
               <ComboChart x={trendX} h={240} yfmt={kpeso} lines={trendLines.map((l, k) => ({ vals: l.vals, color: l.color, w: l.color === "#94A3B8" ? 1.2 : k === trendLines.length - 1 ? 2.8 : 2.2, name: l.label, fmt: peso }))} />
               <div className="legend">{trendLines.filter((l) => l.color !== "#94A3B8").map((l) => <span key={l.label}><i style={{ background: l.color }} />{l.label}</span>)}{trendLines.some((l) => l.color === "#94A3B8") && <span><i style={{ background: "#94A3B8" }} />Earlier years ({trendLines.filter((l) => l.color === "#94A3B8").map((l) => l.label).join(", ")})</span>}{trendNote && <span>{trendNote}</span>}</div>
             </div>
             <div className="panel c4">
-              <div className="ph"><h2>Sales by category</h2></div>
+              <div className="ph"><h2>Sales by category</h2><Info t="Bars show net sales after discounts, in pesos. The percentage beside each amount is its share of total net sales in the selected period." /></div>
               {donutTop.length ? <HBars fill items={donutTop.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (net ? (v / net * 100).toFixed(1) : 0) + "%"} axis={kpeso} labelWidth={120} label="Sales by category" /> : <div className="empty">No sales in this period.</div>}
             </div>
             <div className="panel c7">
@@ -201,7 +202,8 @@ export function SalesPage({ F }) {
                   <button aria-pressed={!byChan} onClick={() => set({ mixBy: "cat" })}>Category</button>
                   <button aria-pressed={byChan} onClick={() => set({ mixBy: "chan" })}>Channel</button>
                 </div>}
-                <Info t={byChan ? "Dine-in: eaten at the restaurant. GrabFood: delivered through the Grab app." : "The four biggest categories; the rest are grouped as Other."} /></div>
+                <Info t={(byChan ? "Dine-in: eaten at the restaurant. GrabFood: delivered through the Grab app." : "The four biggest categories; the rest are grouped as Other.")
+                  + " Amounts are net sales after discounts, in pesos; they are not profit."} /></div>
               {stackUsed.length ? <StackCols keys={stk.map((x) => x.label)} series={stackUsed} fmt={peso} axis={kpeso} label={"Sales by " + (byChan ? "channel" : "category") + " over time"} w={900} /> : <div className="empty">No sales in this period.</div>}
               {stackUsed.length > 0 && partNote(stk) && <div className="legend"><span>{partNote(stk)}</span></div>}
             </div>
@@ -211,7 +213,8 @@ export function SalesPage({ F }) {
                   <button aria-pressed={by === "total"} onClick={() => set({ yoyBy: "total" })}>Total</button>
                   <button aria-pressed={by === "cat"} onClick={() => set({ yoyBy: "cat" })}>By {yoyBy}</button>
                 </div>
-                <Info t={multi ? "Calendar years; 2021* starts in September and 2026* ends on 8 September." : "The same days in each year, so years compare fairly."} />
+                <Info t={(multi ? "Calendar years; 2021* starts in September and 2026* ends on 8 September." : "The same days in each year, so years compare fairly.")
+                  + " Amounts are net sales after discounts, in pesos."} />
               </div>
               {yoyW.length && sum(totals) > 0 ? (by === "total" ? (
                 <>
