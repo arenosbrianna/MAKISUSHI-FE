@@ -1,7 +1,7 @@
 // Page names, help text and fixed colours, copied from the original page.
 import { N } from "./model.js";
 
-// The seven views of the DSS: Overview, Purchasing, Tracking, Expiry and waste,
+// The eight sections of the DSS: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
 export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports" };
 // ordered by the decision flow: act first, then what to watch, then what happened
@@ -20,7 +20,7 @@ export const SUBTABS = {
   buy: { key: "btab", def: "plan", list: [["plan", "Plan"], ["prep", "Daily prep"], ["level", "What-if"]] },
   pred: { key: "ptab", def: "forecast", list: [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]] },
   waste: { key: "wtab", def: "where", list: [["where", "Where it comes from"], ["when", "When it was wasted"]] },
-  inv: { key: "itab", def: "status", list: [["status", "Status"], ["risk", "Running out"], ["outs", "Stockouts"]] },
+  inv: { key: "itab", def: "status", list: [["status", "Status"], ["risk", "Running out"], ["outs", "Run-out events"]] },
   sales: { key: "stab", def: "overview", list: [["overview", "Sales"], ["products", "Top dishes"], ["time", "Ingredient use"], ["what", "Most used"]] },
   track: { key: "ttab", def: "w1", list: [["w1", "This week"], ["w2", "Next week"], ["hist", "History"]] },
 };
@@ -54,7 +54,7 @@ export const HEADS = {
   buy: ["Purchasing plan", "What to do", "What to order, from whom, how much and when.", "Purchasing recommendations"],
   track: ["Recommendation tracking", "What to do", "Did we follow the plan, and what happened?", "Recommendation tracking and decision history"],
   pred: ["Forecast", "What to watch", "How much of each ingredient will be used: the next two weeks, and up to one year ahead.", "Demand forecast"],
-  inv: ["Stock risk", "What to watch", "Which ingredients may run out, and which are overstocked.", "Stockout and overstock risk"],
+  inv: ["Stock risk", "What to watch", "Which ingredients may run out, and which are overstocked.", "Run-out and overstock risk"],
   waste: ["Waste", "What to watch", "Where waste comes from (near-expiry alerts go to Telegram).", "Spoilage and expiry alerts"],
   sales: ["Sales & ingredient use", "What happened", "How busy the restaurant is and what the kitchen uses.", "Sales and ingredient-consumption monitoring"],
   reports: ["Reports", "Reports", "Ready-made reports to download or print for the owner, the kitchen and the suppliers.", "Reports"],

@@ -67,21 +67,23 @@ export function OpsKpis({ F }) {
   const tr = (fn) => wks.map((x) => fn(x.a, x.b));
   return (
     <Kpis>
-      <Kpi act={{ page: "inv", tab: "outs", hint: "Stockouts" }} label="Ran out" value={num(so)} delta={deltaEl(so, soP, num, true)}
+      <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Run-out events" value={num(so)} delta={deltaEl(so, soP, num, true)}
         spark={tr((a, b) => soIn(set_, a, b).length)} sparkColor="var(--bad)"
+        info="Number of times an ingredient ran out in this period. Each event is counted once, whether an emergency buy covered it or not."
         />
-      <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Demand served" value={pct(fill, 2)} delta={<span className="t-flat">{num(split.em)} emergency · {num(split.lost)} lost</span>}
+      <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Demand covered" value={pct(fill, 2)} delta={<span className="t-flat">{num(split.em)} emergency · {num(split.lost)} lost</span>}
         spark={tr((a, b) => { const s = consumedValue(ids, a, b), l = unmetValue(ids, a, b); return s + l > 0 ? s / (s + l) : 1; })}
-        info="Share of ingredient demand served from stock. Emergency buys count as served." />
-      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Waste" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of purchases · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
+        info="Share of recorded ingredient demand supplied from regular stock or same-day emergency buys. Lost demand is not covered; an emergency buy still counts as a run-out event." />
+      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Waste" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of received value · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
         spark={tr((a, b) => sum(wasteIn(set_, a, b).map((x) => x[2])))} sparkColor="var(--warn)"
+        info="Recorded waste cost divided by the value of ingredients received in the same period. Includes emergency purchases, valued at standard ingredient cost."
         />
-      <Kpi act={{ page: "sales", tab: "time", hint: "Ingredient use" }} label="Ingredient cost" value={pct(fcost)} delta={<>{"of sales · "}{deltaEl(fcost, fcostP, (v) => (v * 100).toFixed(1), true, " pts")}</>} goto="buy" onGo={goto}
+      <Kpi act={{ page: "sales", tab: "time", hint: "Ingredient use" }} label="Perishable spend / sales" value={pct(fcost)} delta={<>{"of sales · "}{deltaEl(fcost, fcostP, (v) => (v * 100).toFixed(1), true, " pts")}</>} goto="buy" onGo={goto}
         spark={tr((a, b) => { const s = salesIn(a, b); return s ? purchaseValue(ids, a, b) / s : 0; })}
-        info="Spend on perishable ingredients as a share of sales." />
+        info="Purchases of tracked perishable ingredients divided by net sales. This is not total food cost, cost of goods sold, or profit margin." />
       <Kpi act={{ page: "buy", tab: "plan", hint: "Budget" }} label="Weekly spend" value={peso(sp)} delta={<>{`${pct(sp / bud, 0)} of ${peso(bud)} budget · `}{deltaEl(sp, spP, (v) => peso(v), true)}</>} goto="buy" onGo={goto}
         spark={tr((a, b) => purchaseValue(ids, a, b))}
-        info={"Average spend per week, against the weekly budget of " + peso(bud) + "."} />
+        info={"Average recorded purchase spend per week in the selected period, compared with the base weekly budget of " + peso(bud) + "."} />
     </Kpis>
   );
 }
@@ -176,7 +178,7 @@ function insights(F) {
   const risk = F.map((i) => ({ i, k: runOutDay(i.id, true) })).filter((o) => o.k >= 0).sort((x, y) => x.k - y.k);
   out.push(risk.length ? { tone: "bad", text: "Top up " + risk.slice(0, 3).map((o) => short(o.i.name)).join(", ") + (risk.length > 3 ? " +" + (risk.length - 3) : "") } : { tone: "good", text: "No ingredient should run out" });
   const sp28 = stockoutSplit(set_, LAST - 27, LAST);
-  if (sp28.all > 0) out.push({ tone: sp28.lost > 0 ? "bad" : "warn", text: "Ran out " + sp28.all + " times in 4 weeks: " + sp28.em + " emergency buys, " + sp28.lost + " lost sales" });
+  if (sp28.all > 0) out.push({ tone: sp28.lost > 0 ? "bad" : "warn", text: sp28.all + " run-out events in 4 weeks: " + sp28.em + " emergency buys, " + sp28.lost + " lost-sale events" });
   const w28 = wasteIn(set_, LAST - 27, LAST), byI = {};
   w28.forEach((x) => { byI[x[1]] = (byI[x[1]] || 0) + x[2]; });
   const top = Object.entries(byI).sort((x, y) => y[1] - x[1])[0], pu = purchaseValue(ids, LAST - 27, LAST);

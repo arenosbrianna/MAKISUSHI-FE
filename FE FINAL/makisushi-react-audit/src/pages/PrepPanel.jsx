@@ -109,7 +109,7 @@ export function PrepTable({ F }) {
   return (
     <>
       <div className="panel c5">
-        <div className="ph"><h2>Stock cover for tomorrow</h2><Info t="Share of tomorrow's need the stock covers. Under 100%: buy before tomorrow." /></div>
+        <div className="ph"><h2>Tomorrow's need covered by stock</h2><Info t="Share of forecast use for tomorrow that current stock can supply. Under 100% means more must be bought before tomorrow." /></div>
         <HBars fill max={100} notes={cover.map(({ x }) => covState(x)[0])} items={cover.map(({ r, x }) => [r.i.name, Math.min(100, x * 100), r.i.id, covState(x)[1]])}
           fmt={(v) => Math.round(v) + "%"} axis={(v) => v + "%"} label="Share of tomorrow's need covered by stock" labelWidth={140} />
         <div className="legend"><span><i style={{ background: "var(--bad)" }} />Under 100%: buy</span><span><i style={{ background: "#D97706" }} />Covered, tight</span><span><i style={{ background: "var(--accent)" }} />Covered</span></div>

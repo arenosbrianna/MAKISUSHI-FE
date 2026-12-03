@@ -107,7 +107,7 @@ function NextTwoWeeks({ F, tabbar }) {
   const supItems = Object.entries(bySup).sort((x, y) => y[1] - x[1]), supTotal = sum(supItems.map((x) => x[1]));
   const stores = ["chilled", "frozen"].map((st) => [st, ids.filter((id) => BYID[id].store === st)]).filter(([, l]) => l.length);
   const topRows = rows.slice(0, 8).map((r) => [r.i.name, single ? r.d14 : r.d14 * r.i.cost, r.i.id]);
-  const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? "likely " + (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
+  const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? "past range " + (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
 
   // the forecast as a four-part message a manager can act on: what is expected, how far it can be off,
   // what the data does not hold, and what to do if the week goes outside it
@@ -117,7 +117,7 @@ function NextTwoWeeks({ F, tabbar }) {
   // Not in the forecast, and one line for the tab (here the backup plan)
   const dN = aboutQ(Math.abs(next14 - lastN), single);
   recs.push({ k: "Expected", t: `${f(next14)} in the next ${n14} days, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
-  recs.push({ k: "Range", t: r14 ? `likely ${f(rnd(next14 * r14.lo))} to ${f(rnd(next14 * r14.hi))} in the next ${n14} days${low.length ? "; hard to forecast: " + low.slice(0, 3).map((r) => r.i.name.replace(/ \(.*\)$/, "")).join(", ") : ""}` : "not enough past weeks to measure it" });
+  recs.push({ k: "Historical range", t: r14 ? `${f(rnd(next14 * r14.lo))} to ${f(rnd(next14 * r14.hi))} in the next ${n14} days${low.length ? "; less predictable: " + low.slice(0, 3).map((r) => r.i.name.replace(/ \(.*\)$/, "")).join(", ") : ""}` : "not enough past weeks to measure it" });
   recs.push({ k: "Not in the forecast", t: NOT_IN });
   recs.push({ k: "Backup plan", t: `if use runs high, buy chilled items the same day at the grocery; test frozen items at +40% on Running out` });
 
@@ -126,31 +126,31 @@ function NextTwoWeeks({ F, tabbar }) {
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Next 7 days" value={f(next7)} delta={<span className="t-flat">likely {rng(next7, r7)}</span>}
-            info={`Actual use was in this range in ${r7 ? r7.inside : "–"} of ${r7 ? r7.n : "–"} weeks over the past year.`} />
-          <Kpi label={`Next ${n14} days`} value={f(next14)} delta={<span className="t-flat">likely {rng(next14, r14)}</span>}
-            info={`The 14 days the plan covers. Actual use was in this range in ${r14 ? r14.inside : "–"} of ${r14 ? r14.n : "–"} periods over the past year.`} />
-          <Kpi act={{ page: "pred", tab: "byIng", hint: "By ingredient" }} label="Hard to forecast" value={`${low.length} of ${rows.length}`} delta={<span className="t-flat">low confidence: keep a bigger cushion</span>}
-            info="Weekly forecast missed by over 40% in the past year. Keep a bigger cushion for these." />
-          {wm !== null && <Kpi label="Forecast error" value={pct(wm, 1)} delta={<span className="t-flat">average miss per week, past year</span>}
-            info={`A week forecast at ₱10,000 was off by about ${peso(10000 * wm)} either way.`} />}
+          <Kpi label="Next 7 days" value={f(next7)} delta={<span className="t-flat">historical range {rng(next7, r7)}</span>}
+            info={`Based on past forecast results: actual use fell in this range in ${r7 ? r7.inside : "–"} of ${r7 ? r7.n : "–"} comparable weeks. This is a guide, not a guarantee.`} />
+          <Kpi label={`Next ${n14} days`} value={f(next14)} delta={<span className="t-flat">historical range {rng(next14, r14)}</span>}
+            info={`The 14 days the plan covers. Actual use fell in this range in ${r14 ? r14.inside : "–"} of ${r14 ? r14.n : "–"} comparable periods in the past year. This is a guide, not a guarantee.`} />
+          <Kpi act={{ page: "pred", tab: "byIng", hint: "By ingredient" }} label="Less predictable" value={`${low.length} of ${rows.length}`} delta={<span className="t-flat">past weekly miss over 40% · keep a bigger buffer</span>}
+            info="These ingredients' weekly forecasts missed actual use by over 40% in the past year. The label describes past accuracy, not a probability." />
+          {wm !== null && <Kpi label="Typical weekly miss" value={pct(wm, 1)} delta={<span className="t-flat">weighted average, past year</span>}
+            info={`Average weekly forecast miss over the past year, weighted by ingredient use at standard cost. For example, a ₱10,000 forecast at this miss rate would differ by about ${peso(10000 * wm)}.`} />}
         </Kpis>
         {tabbar}
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
         <div className="panel c8">
           <div className="ph"><h2>Forecast of total use{single ? " · " + F[0].name : " (₱)"}</h2>
-            <Info t="Shaded band: where use falls 4 times in 5. Dotted lines: paydays and holidays." /></div>
+            <Info t={single ? "Shaded band: the model's 80% forecast interval for this ingredient. It is not a guarantee. Dotted lines: paydays and holidays." : r1 ? `Shaded band: the historical range for this group; actual use fell within it in ${r1.inside} of ${r1.n} past periods. It is not a guarantee. Dotted lines: paydays and holidays.` : "Shaded band: historical range where available. Dotted lines: paydays and holidays."} /></div>
           <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
-          <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], ["Likely range", "var(--warn)"]]} />
+          <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--warn)"]]} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>What to expect</h2><Info t="Likely: where two weeks' use fell 8 times in 10 over the past year." /></div>
+          <div className="ph"><h2>What to expect</h2><Info t={r14 ? `Historical range: actual use fell within it in ${r14.inside} of ${r14.n} comparable periods in the past year. It is a guide, not a guarantee.` : "Not enough comparable past periods to measure a historical range."} /></div>
           <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
         </div>
         {up && <UploadForecastPanel up={up} />}
         <div className="panel c8">
-          <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t="Most use in the next 14 days, with each forecast's likely range. Click one to focus on it." /></div>
+          <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t="Most expected use in the next 14 days. The range shown beside each ingredient is based on actual use compared with past forecasts; it is a guide, not a guarantee. Click one to focus on it." /></div>
           <HBars items={topRows} fmt={single ? (v) => qty(v, F[0].uom) : (v) => peso(v)} axis={single ? num : kpeso} click onRow={(id) => set({ sel: +id, ing: +id })}
             notes={topRows.map((r) => confNote(r[2]))} label="Biggest expected use" labelWidth={130} />
         </div>
@@ -181,14 +181,14 @@ function ByIngredient({ F }) {
         <div className="ph"><h2>Expected use by ingredient: last 3 weeks and next {n14} days</h2></div>
         <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
           {rows.length ? rows.map((r) => (
-            <button key={r.i.id} type="button" className="fcard" data-t={"Likely range over " + n14 + " days"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
+            <button key={r.i.id} type="button" className="fcard" data-t={"Historical range over " + n14 + " days, based on past actual use"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
               <span className="fc-h"><b title={r.i.name}>{r.i.name.replace(/ \(.*\)$/, "")}</b><Chip cls={r.conf.cls}>{r.conf.label}</Chip></span>
               <span className="fc-c"><MiniForecast x={x} act={r.act} fc={r.fc} lo={r.lo} hi={r.hi} todayIdx={HIST - 1} fmt={(v) => qty(v, r.i.uom)} /></span>
-              <span className="fc-f"><span>{n14} days <b>{qty(r.d14, r.i.uom)}</b></span><span>{(() => { const g = fcRange([r.i.id], 14); return g ? "likely " + qty(r.d14 * g.lo, r.i.uom).replace(/ (g|kg|pcs?)$/, "") + "–" + qty(r.d14 * g.hi, r.i.uom) : ""; })()}</span></span>
+              <span className="fc-f"><span>{n14} days <b>{qty(r.d14, r.i.uom)}</b></span><span>{(() => { const g = fcRange([r.i.id], 14); return g ? "historical " + qty(r.d14 * g.lo, r.i.uom).replace(/ (g|kg|pcs?)$/, "") + "–" + qty(r.d14 * g.hi, r.i.uom) : ""; })()}</span></span>
             </button>
           )) : <div className="empty">No forecast for these ingredients.</div>}
         </div>
-        <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Likely range</span><span data-t="Weekly error up to 25% (High), 25 to 40% (Medium), above 40% (Low)">High / Medium / Low = forecast reliability</span></div>
+        <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Historical range</span><span data-t="Based on past weighted weekly miss: up to 25% = High, over 25% to 40% = Medium, over 40% = Low. These labels describe past accuracy, not probability.">High / Medium / Low = past forecast accuracy</span></div>
       </div>
     </div>
   );
@@ -251,7 +251,7 @@ function YearAhead({ F, S, set, tabbar }) {
   const findings = [
     ["Expected", `${f(total)} ${m0 === m1 ? "" : "from "}${rangeText}${cmpChg === null ? "" : Math.abs(cmpChg) < 0.005 ? ", about the same as the same months last year"
       : `, about ${f(aboutQ(Math.abs(cmpF - cmpA), single))} ${cmpF >= cmpA ? "more" : "less"} than the same months last year`}`],
-    ["Range", `likely ${f(rndY(total * (1 - eFor(cnt))))} to ${f(rndY(total * (1 + eFor(cnt))))} ${m0 === m1 ? "" : "from "}${rangeText}`],
+    ["Historical range", `${f(rndY(total * (1 - eFor(cnt))))} to ${f(rndY(total * (1 + eFor(cnt))))} ${m0 === m1 ? "" : "from "}${rangeText}`],
     ["Not in the forecast", NOT_IN],
     ...(elig.length > 1 ? [["Busiest and quietest", `${mlabel(L.months[peak])} (${f(fc[peak])}) and ${mlabel(L.months[quiet])} (${f(fc[quiet])})`]] : []),
   ];
@@ -260,19 +260,19 @@ function YearAhead({ F, S, set, tabbar }) {
     <>
       <div className="pb-head">
         <p className="metric-explanation">{single
-          ? `Monthly demand forecast for ${F[0].name}, shown as an ingredient quantity.`
-          : "Monthly ingredient demand forecast. Peso amounts value expected recipe quantities at standard ingredient cost."}</p>
+          ? `Expected monthly ingredient use for ${F[0].name}, shown as a quantity.`
+          : "Expected monthly ingredient use. When several ingredients are selected, peso amounts value recipe quantities at standard ingredient cost."}</p>
         <Kpis>
-          <Kpi label="Ingredient demand · 1 month" icon="calendar" value={f(t1)} delta={<span className="t-flat">{mlabel(L.months[0])}{part0 ? ` from ${originTxt}` : ""} · likely {yr(t1, "1")}</span>} info={`From ${originTxt}. Range: the typical error one month ahead, ${pct(L.error_by_horizon_months["1"], 1)}.`} />
-          <Kpi label="Ingredient demand · 3 months" icon="pred" value={f(t3)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months[2])} · likely {yr(t3, "3")}</span>} info={`Range: the typical error three months ahead, ${pct(L.error_by_horizon_months["3"], 1)}.`} />
-          <Kpi label="Ingredient demand · 12 months" icon="trendup" value={f(t12)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months.at(-1))} · likely {yr(t12, "12")}</span>} info={`Range: the typical error twelve months ahead, ${pct(L.error_by_horizon_months["12"], 1)}.`} />
+          <Kpi label="Expected use · 1 month" icon="calendar" value={f(t1)} delta={<span className="t-flat">{mlabel(L.months[0])}{part0 ? ` from ${originTxt}` : ""} · historical range {yr(t1, "1")}</span>} info={`Forecast of recipe quantities from ${originTxt}. For several ingredients, shown in pesos at standard ingredient cost; for one ingredient, shown in its unit. The historical error one month ahead was ${pct(L.error_by_horizon_months["1"], 1)}.`} />
+          <Kpi label="Expected use · 3 months" icon="pred" value={f(t3)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months[2])} · historical range {yr(t3, "3")}</span>} info={`Forecast of recipe quantities. For several ingredients, shown in pesos at standard ingredient cost; for one ingredient, shown in its unit. The historical error three months ahead was ${pct(L.error_by_horizon_months["3"], 1)}.`} />
+          <Kpi label="Expected use · 12 months" icon="trendup" value={f(t12)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months.at(-1))} · historical range {yr(t12, "12")}</span>} info={`Forecast of recipe quantities. For several ingredients, shown in pesos at standard ingredient cost; for one ingredient, shown in its unit. The historical error twelve months ahead was ${pct(L.error_by_horizon_months["12"], 1)}.`} />
         </Kpis>
         {tabbar}
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
         <div className="panel c8">
           <div className="ph">
-            <h2>Monthly ingredient demand through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
+            <h2>Expected ingredient use through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
             <div className="rangepick noprint">
               <label>From <b>{mlabel(L.months[m0])}</b><input type="range" min={0} max={11} step={1} value={m0} aria-label="First month" onChange={(e) => { const v = +e.target.value; set({ lr0: v, lr1: Math.max(v, m1) }); }} /></label>
               <label>To <b>{mlabel(L.months[m1])}</b><input type="range" min={0} max={11} step={1} value={m1} aria-label="Last month" onChange={(e) => { const v = +e.target.value; set({ lr1: v, lr0: Math.min(v, m0) }); }} /></label>
@@ -282,20 +282,20 @@ function YearAhead({ F, S, set, tabbar }) {
             lines={[{ vals: actLine, color: "var(--accent)", name: "What was used", fmt: f, w: 2.4 },
               band ? { vals: fcLine, lo: fcLine.map((v, k) => (v === null ? null : k < act.length ? v : v * LR_BAND.lo)), hi: fcLine.map((v, k) => (v === null ? null : k < act.length ? v : v * LR_BAND.hi)), color: "var(--warn)", name: "Forecast", fmt: f, w: 2.4, dash: true }
                 : { vals: fcLine, color: "var(--warn)", name: "Forecast", fmt: f, w: 2.4, dash: true }]} />
-          <Legend items={[["What was used", "var(--accent)"], ["Forecast", "var(--warn)"], ...(band ? [["Likely range (±9%)", "#F6C28B"]] : [])]} />
+          <Legend items={[["What was used", "var(--accent)"], ["Forecast", "var(--warn)"], ...(band ? [["Historical range (±9%)", "#F6C28B"]] : [])]} />
           {band ? <NoteTip label="How the range was measured" t={`Forecasts made in Sep 2024 and Sep 2025 were within 9% of actual use in ${LR_BAND.inside} of ${LR_BAND.of} months.`} />
             : <NoteTip label="Why there is no range here" t={`The ±9% range holds for all ${LR_BAND.n} ingredients together. Clear the filters to see it.`} />}
-          <NoteTip t={"Each ingredient's total is typically within " + pct(err, 1) + " of actual use this far ahead."} />
+          <NoteTip t={"In past forecasts, each ingredient's total was typically within " + pct(err, 1) + " of actual use at this horizon. This is a historical guide, not a guarantee."} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>What to expect</h2><Info t="Likely: as close as past forecasts this far ahead usually came." /></div>
+          <div className="ph"><h2>What to expect</h2><Info t="The range is based on how far forecasts missed in the past. It is a historical guide, not a guarantee." /></div>
           <ul className="insights">{findings.map(([h, t], k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{h}:</b> {t}</span></li>)}</ul>
         </div>
         <div className="panel c5">
           <div className="ph"><h2>Month by month</h2></div>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Month</th><th className="n">Expected use</th>{band && <th className="n" data-t="Actual use was within 9% of the forecast in 20 of 24 past months">Likely range</th>}<th className="n">Same month last year</th></tr></thead>
+              <thead><tr><th>Month</th><th className="n">Expected use</th>{band && <th className="n" data-t="For all 20 tracked perishables together, actual use was within 9% of the forecast in 20 of 24 past months. This range was not measured for smaller ingredient selections.">Historical range</th>}<th className="n">Same month last year</th></tr></thead>
               <tbody>
                 {L.months.slice(m0, nH).map((m, j) => { const k = m0 + j; return (
                   <tr key={m}>
@@ -314,7 +314,7 @@ function YearAhead({ F, S, set, tabbar }) {
           <div className="ph"><h2>Expected use by ingredient, {rangeText}</h2></div>
           <div className="tablewrap">
             <table>
-              <thead><tr><th>Ingredient</th><th className="n">Expected use</th><th className="n">Per month</th><th className="n">Value</th><th className="n" data-t="Plus or minus the typical error this many months ahead">Likely value</th></tr></thead>
+              <thead><tr><th>Ingredient</th><th className="n">Expected use</th><th className="n">Per month</th><th className="n">Value</th><th className="n" data-t="Historical range based on how far forecasts missed at this horizon. It is not a guarantee.">Historical range</th></tr></thead>
               <tbody>
                 {rows.length ? rows.map((r) => (
                   <tr key={r.i.id} className="click" onClick={() => set({ sel: r.i.id, ing: r.i.id })}>

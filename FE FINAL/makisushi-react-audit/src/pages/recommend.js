@@ -57,7 +57,7 @@ export function buildRecommendations(F, wx) {
       push({
         kind: "Smaller orders", lvl: "flat", what: r.i.name,
         action: expiry ? "Smaller packs, ordered more often." : "Check storage and prep.",
-        why: `${peso(r.o.v)} lost in 90 days, ${pct(r.share, 0)} of purchases (mostly ${expiry ? "expiry" : "spoilage"}).`,
+        why: `${peso(r.o.v)} lost in 90 days, ${pct(r.share, 0)} of received ingredient value (mostly ${expiry ? "expiry" : "spoilage"}).`,
         page: "waste", patch: { wtab: "lost" },
       });
     });

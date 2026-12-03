@@ -79,7 +79,7 @@ export function UsePage({ F, tab }) {
           <Kpi label="Used in period" value={f(used)} delta={deltaEl(used, usedP, (q) => f(q), false)} />
           <Kpi label="Last 7 days" value={f(last7)} delta={deltaEl(last7, prev7, (q) => f(q), false)} />
           <Kpi label="Staff meals" value={f(staff)} icon="user" delta={<>{pct(staffShare, 1)} of use{staffP !== null ? " · " : ""}{staffP !== null ? deltaEl(staff, staffP, (q) => f(q), true) : null}</>}
-            info="Staff meals and other off-menu use. It is part of what must be ordered." />
+            info="Staff meals and ingredients used outside dishes sold. This use is still included in the amount the kitchen needs to order." />
           <Kpi label="Busiest day" value={WD[wdAvg.indexOf(wdMax)]} icon="calendar" delta={<span className="t-flat">{f(wdMax)} a day against {f(wdMin)} on {WD[wdAvg.indexOf(wdMin)]}</span>}
             info="The weekday with the most use. Have stock ready the day before." />
         </Kpis>
@@ -97,7 +97,7 @@ export function UsePage({ F, tab }) {
               <Legend items={daily ? [["Per day", "#93A4D6"], ["7-day average", "#D97706"]] : [["Average per day, by week", "var(--accent)"]]} />
             </div>
             <div className="panel c4">
-              <div className="ph"><h2>Dishes and staff meals</h2><Info t="Share of use that went to dishes sold and to off-menu use." /></div>
+              <div className="ph"><h2>Dishes sold and other kitchen use</h2><Info t="Shows ingredient use for dishes sold separately from staff meals and other use outside the menu. Both count toward the amount the kitchen needs." /></div>
               <Donut items={[["Dishes sold", Math.max(0, used - staff)], ["Staff meals", staff]]} colors={["var(--accent)", "#F59E0B"]} size="auto" center={f(used)} sub="used" label="Dishes and staff meals" />
             </div>
             <div className="panel c4">
@@ -112,7 +112,7 @@ export function UsePage({ F, tab }) {
               {okM.length > 1 ? <DivCols items={monthItems} label="Busy and quiet months" up="Busier than the average month" down="Quieter than the average month" /> : <div className="empty">Choose a longer period (at least two months) to compare months.</div>}
             </div>
             <div className="panel c4">
-              <div className="ph"><h2>Staff meals by ingredient</h2><Info t="Off-menu use by ingredient, and its share of that ingredient's use." /></div>
+              <div className="ph"><h2>Staff meals and other use outside the menu</h2><Info t="Recorded ingredient use not matched to dishes sold, including staff meals." /></div>
               {staffTop.length ? <HBars fill items={staffTop} fmt={(q) => f(q)} axis={(q) => (single ? num(q) : kpeso(q))} click label="Staff meals by ingredient" labelWidth={140} color="#F59E0B"
                 notes={staffRows.slice(0, 8).map((r) => pct(r.share, 0) + " of its use")} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No use outside the menu recorded in this period.</div>}
             </div>

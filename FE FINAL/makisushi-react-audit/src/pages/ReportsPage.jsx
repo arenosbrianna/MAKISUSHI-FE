@@ -63,7 +63,7 @@ function buildReports(F, S) {
   // 3. waste and expiry
   {
     const W = wasteIn(set_, w.a, w.b), isExp = (x) => D.reasons[x[4]] && /expir/i.test(D.reasons[x[4]]);
-    const rows = [["Ingredient", "Waste (PHP)", "Spoilage (PHP)", "Expiry (PHP)", "Bought (PHP)", "Waste share of purchases"]];
+    const rows = [["Ingredient", "Waste cost (PHP)", "Spoilage cost (PHP)", "Expiry cost (PHP)", "Ingredient value received (PHP)", "Waste cost / received value"]];
     F.forEach((i) => {
       const mine = W.filter((x) => x[1] === i.id), t = sum(mine.map((x) => x[2])), ex = sum(mine.filter(isExp).map((x) => x[2])), pu = purchaseValue([i.id], w.a, w.b);
       if (t > 0) rows.push([i.name, Math.round(t), Math.round(t - ex), Math.round(ex), Math.round(pu), pu ? Math.round(t / pu * 1000) / 10 + "%" : ""]);
@@ -79,10 +79,10 @@ function buildReports(F, S) {
   // 4. stock status
   {
     const st = F.map((i) => ({ i, st: stockStatus(i) }));
-    const rows = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Lasts about (days)", "Order when below", "Target stock", "Status", "This week's plan"],
+    const rows = [["Ingredient", "Quantity on hand", "Unit", "Stock value (PHP)", "Lasts about (days)", "Reorder when below", "Stock goal", "Status", "This week's plan"],
       ...st.map(({ i, st: s }) => [i.name, Math.round(s.close), i.uom, Math.round(s.close * i.cost), s.d >= 99 ? "" : Math.round(s.d), Math.round(s.below), Math.round(s.par), statusText(s), planAction(i)])];
     const least = st.slice().sort((a, b) => a.st.d - b.st.d).slice(0, 12);
-    out.push({ id: "stock", title: "Stock status", desc: "Every ingredient: stock on hand, how long it lasts, order level, target and status.", rows, file: "stock_status",
+    out.push({ id: "stock", title: "Stock status", desc: "For each ingredient: quantity and value in stock, estimated days it may last, when to reorder, stock goal and status.", rows, file: "stock_status",
       facts: [["Flagged", num(st.filter(({ st: s }) => s.r !== "good" || s.over).length)], ["Stock value", peso(sum(st.map(({ i, st: s }) => s.close * i.cost)))], ["Ingredients", num(st.length)]],
       chartTitle: "Days of stock on hand, least first",
       chart: <HBars fill items={least.map(({ i, st: s }) => [i.name, Math.min(s.d, 30), i.id])} fmt={(v) => (v >= 30 ? "30+ days" : (Math.round(v * 10) / 10) + " days")} axis={(v) => num(v) + " d"} label="Days of stock" labelWidth={170} /> });
@@ -106,14 +106,14 @@ function buildReports(F, S) {
   // 6. forecast
   {
     const n14 = Math.min(14, D.fdates.length);
-    const rows = [["Ingredient", "Unit", "Next 7 days", "Next 14 days", "Likely range, low", "Likely range, high", "Trust"],
+    const rows = [["Ingredient", "Unit", "Next 7 days", "Next 14 days", "Historical range, low", "Historical range, high", "Past reliability"],
       ...F.map((i) => { const f = D.fcRaw[i.id], t = sum(f.y.slice(0, n14)), g = fcRange([i.id], 14); return [i.name, i.uom, Math.round(sum(f.y.slice(0, 7))), Math.round(t), g ? Math.round(t * g.lo) : "", g ? Math.round(t * g.hi) : "", confidence(i.id).label]; })];
     const day = (key, k) => sum(F.map((i) => D.fcRaw[i.id][key][k] * i.cost));
     const x = D.fdates.slice(0, n14).map(fiso);
-    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected use of each ingredient, the likely range and how far to trust it.", rows, file: "forecast_14_days",
-      facts: (() => { const ids = F.map((i) => i.id), t7 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, 7)) * i.cost)), t14 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, n14)) * i.cost)), g7 = fcRange(ids, 7), g14 = fcRange(ids, 14), rr = (v, g) => (g ? " (likely " + peso(Math.round(v * g.lo / 100) * 100) + "–" + peso(Math.round(v * g.hi / 100) * 100) + ")" : "");
+    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected ingredient use and a range based on past forecast results. Reliability levels describe past accuracy, not a probability or guarantee.", rows, file: "forecast_14_days",
+      facts: (() => { const ids = F.map((i) => i.id), t7 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, 7)) * i.cost)), t14 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, n14)) * i.cost)), g7 = fcRange(ids, 7), g14 = fcRange(ids, 14), rr = (v, g) => (g ? " (historical range " + peso(Math.round(v * g.lo / 100) * 100) + "–" + peso(Math.round(v * g.hi / 100) * 100) + ")" : "");
         return [["Next 7 days", peso(t7) + rr(t7, g7)], ["Next 14 days", peso(t14) + rr(t14, g14)], ["Window", `${fiso(D.fdates[0])} to ${fiso(D.fdates[n14 - 1])}`]]; })(),
-      chartTitle: "Expected use per day, in pesos, with the range it fell in on 8 of 10 days over the past year",
+      chartTitle: "Expected use per day, in pesos, with a historical range based on past forecast results",
       chart: (() => { const g1 = fcRange(F.map((i) => i.id), 1), y = x.map((_, k) => day("y", k)); return <ComboChart x={x} h={240} yfmt={kpeso} lines={[{ vals: y, lo: y.map((v, k) => (g1 ? v * g1.lo : day("lo", k))), hi: y.map((v, k) => (g1 ? v * g1.hi : day("hi", k))), color: "var(--warn)", name: "Forecast", fmt: peso }]} />; })() });
   }
   // 7. ingredient use and staff meals

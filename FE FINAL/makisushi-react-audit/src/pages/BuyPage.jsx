@@ -286,7 +286,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
         </div>
         <div className="tablewrap" style={{ maxHeight: 660, overflow: "auto" }}>
           <table>
-            <thead><tr><th className="noprint"></th><th>Ingredient</th><th>Order quantity</th><th className="n">Lead time</th></tr></thead>
+            <thead><tr><th className="noprint"></th><th>Ingredient</th><th>Order quantity</th><th className="n" data-t="Days from placing an order until the supplier delivers.">Delivery time</th></tr></thead>
             {body.length ? body : <tbody><tr><td colSpan={5} className="empty">No ingredients match these filters.</td></tr></tbody>}
           </table>
         </div>
@@ -316,10 +316,10 @@ function PrioritySwitch({ set }) {
       {PRIORITIES.map((p) => {
         const id = PRIO_RUN(p.key), run = (D.planRuns || []).find((r) => r.id === id), on = id === cur;
         return (
-          <button key={p.key} type="button" role="radio" aria-checked={on} data-t={"Past year if used: " + num(p.episodes) + " stockouts, " + peso(p.expiry) + " waste. Before: " + num(H.episodes) + ", " + peso(H.expiry) + "."} className={"prio-opt" + (on ? " on" : "")} disabled={!run} onClick={() => set({ planRun: id })}>
+          <button key={p.key} type="button" role="radio" aria-checked={on} data-t={"Planning target, not a guarantee. In the past-year replay: " + num(p.episodes) + " run-out events and " + peso(p.expiry) + " waste. Historical ordering: " + num(H.episodes) + " run-out events and " + peso(H.expiry) + " waste."} className={"prio-opt" + (on ? " on" : "")} disabled={!run} onClick={() => set({ planRun: id })}>
             <span className="po-h"><b>{p.label}</b>{p.recommended && <Chip cls="good">Recommended</Chip>}{on && <Chip cls="flat">Loaded</Chip>}</span>
-            <span className="po-s">{levelLabel(run ? run.level : 0)} service level</span>
-            <span className="po-row"><span className="po-n"><b>{num(p.episodes)}</b> stockouts</span><span className="po-n"><b>{peso(p.expiry)}</b> waste in a year</span><span className="po-n"><b>{run ? peso(run.purchase_php) : "–"}</b> 14 days</span></span>
+            <span className="po-s">{levelLabel(run ? run.level : 0)} planning target</span>
+            <span className="po-row"><span className="po-n"><b>{num(p.episodes)}</b> run-out events</span><span className="po-n"><b>{peso(p.expiry)}</b> waste in a year</span><span className="po-n"><b>{run ? peso(run.purchase_php) : "–"}</b> 14 days</span></span>
           </button>
         );
       })}
@@ -348,11 +348,11 @@ function ServiceLevelPanel({ set }) {
   return (
     <>
       <div className="panel c5">
-        <div className="ph"><h2>What each service level changes</h2>
-          <Info t={"Each level replayed on the past year (" + SL.period + "), against how the restaurant ordered. Click a row to load it."} /></div>
+        <div className="ph"><h2>What each planning target changes</h2>
+          <Info t={"Each target is a planning setting for the stock buffer, not a promise of actual coverage. Results replay the past year (" + SL.period + ") against historical ordering; future results may differ. Click a row to load its 14-day plan."} /></div>
         <div className="tablewrap fitc">
           <table>
-            <thead><tr><th>Level</th><th className="n">Stockouts</th><th className="n">Estimated expiry cost</th><th className="n">Net cost</th></tr></thead>
+            <thead><tr><th>Planning target</th><th className="n" data-t="Count of times an ingredient ran out in the replay; not the number of days without stock.">Run-out events</th><th className="n">Estimated expiry cost</th><th className="n" data-t="One-year replay estimate: planned purchase cost + emergency-purchase cost and premium − the change in stock value (ending minus starting) + estimated lost margin. Compare plans; this is not an actual bill or a guarantee of future spending.">Estimated net cost</th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.run.id} className={"click" + (r.run.id === cur ? " sel" : "")} onClick={() => set({ planRun: r.run.id })}>
@@ -362,28 +362,28 @@ function ServiceLevelPanel({ set }) {
                   <td className="n">{peso(r.bt.net_cost)}</td>
                 </tr>
               ))}
-              <tr><td><b>Before</b></td><td className="n">{num(H.episodes)}</td><td className="n">{peso(H.expiry)}</td><td className="n">{peso(H.net_cost)}</td></tr>
+              <tr><td><b>Historical ordering</b></td><td className="n">{num(H.episodes)}</td><td className="n">{peso(H.expiry)}</td><td className="n">{peso(H.net_cost)}</td></tr>
             </tbody>
           </table>
         </div>
       </div>
       <div className="panel c7 whatif">
-        <div className="ph"><h2>Service level</h2></div>
+        <div className="ph"><h2>Stock-coverage planning target</h2><Info t="The setting used to choose the stock buffer. It is not the share of demand actually covered and does not guarantee that stock will be available." /></div>
         <label className="wi-l"><b>{lbl}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
         <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
-          onChange={(e) => set({ planRun: rows[+e.target.value].run.id })} aria-label="Service level" />
+          onChange={(e) => set({ planRun: rows[+e.target.value].run.id })} aria-label="Stock-coverage planning target" />
         <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
         <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Lower or equal expiry cost" : "Higher expiry cost than before"}</Chip></div>
         <dl className="facts">
-          <dt>Stockouts</dt><dd><b>{num(bt.episodes)}</b> <small>before {num(H.episodes)}</small></dd>
+          <dt data-t="Number of ingredient run-out events in the past-year replay; one event is not the same as one day without stock.">Run-out events</dt><dd><b>{num(bt.episodes)}</b> <small>historical {num(H.episodes)}</small></dd>
           <dt>Estimated expiry cost</dt><dd><b>{peso(bt.expiry)}</b> <small>before {peso(H.expiry)}</small></dd>
-          <dt>Fill rate</dt><dd><b>{pct(bt.fill, 1)}</b> <small>before {pct(H.fill, 1)}</small></dd>
+          <dt data-t="Share of demand that was actually met in the past-year replay. This is an observed result, not the planning target.">Demand covered</dt><dd><b>{pct(bt.fill, 1)}</b> <small>historical {pct(H.fill, 1)}</small></dd>
           <dt>Next 14 days</dt><dd><b>{peso(D.opt.purchase_php || sum(D.plan.map((p) => p.cost)))}</b> <small>{num(sum(D.plan.map((p) => p.packs)))} packs</small></dd>
         </dl>
       </div>
       <div className="panel c6">
-        <div className="ph"><h2>Stockout episodes</h2><Info t="Stockouts each level would have had over the past year. The dark bar is loaded." /></div>
-        <ComboChart x={x} h={200} yfmt={num} bars={[{ vals: rows.map((r) => r.bt.episodes), colors: rows.map((r, k) => barCol(r.bt.episodes, k, false)), name: "Stockout episodes", fmt: num }]}
+        <div className="ph"><h2>Run-out events</h2><Info t="Number of times an ingredient ran out under each planning target in the past-year replay. These are events, not days. The dark bar is the loaded plan." /></div>
+        <ComboChart x={x} h={200} yfmt={num} bars={[{ vals: rows.map((r) => r.bt.episodes), colors: rows.map((r, k) => barCol(r.bt.episodes, k, false)), name: "Run-out events", fmt: num }]}
           refs={[{ y: H.episodes, label: "", color: "var(--bad)" }]} />
         <div className="legend"><span><i style={{ background: "var(--bad)" }} />Before: {num(H.episodes)} episodes</span></div>
       </div>
@@ -407,7 +407,7 @@ function SupplierRecord() {
       <div className="ph"><h2>Supplier delivery record</h2><Info t="Each order over the past year matched with the first delivery after it." /></div>
       <div className="tablewrap fitc">
         <table>
-          <thead><tr><th>Supplier</th><th className="n">Orders</th><th className="n">Promised</th><th className="n">Average wait</th><th className="n">On time</th><th className="n">Longest wait</th><th className="n">Delivered vs ordered</th><th>What to do</th></tr></thead>
+          <thead><tr><th>Supplier</th><th className="n">Orders</th><th className="n" data-t="Number of days from placing an order until this supplier says it will arrive.">Promised delivery time</th><th className="n">Average delivery time</th><th className="n" data-t="Share of orders delivered by the promised date.">Delivered on time</th><th className="n">Longest delivery time</th><th className="n" data-t="Quantity received compared with the quantity ordered.">Quantity received vs ordered</th><th>What to do</th></tr></thead>
           <tbody>
             {S.map((s) => (
               <tr key={s.sup}>
@@ -424,7 +424,7 @@ function SupplierRecord() {
           </tbody>
         </table>
       </div>
-      <NoteTip t={"On time: delivered within the promised lead time." + (D.pricesChanged ? "" : " Prices did not change, so there is no price trend.")} />
+      <NoteTip t={"On time means delivered by the promised date." + (D.pricesChanged ? "" : " Prices did not change, so there is no price trend.")} />
     </div>
   );
 }

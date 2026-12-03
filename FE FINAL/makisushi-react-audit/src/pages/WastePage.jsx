@@ -63,10 +63,10 @@ function WasteKpis({ F }) {
       <Kpi act={{ page: "waste", tab: "when", hint: "By date" }} label="Spoilage · Expiry" value={peso(spo) + " · " + peso(exp)} info="Spoilage: went bad before expiry. Expiry: kept past its shelf life." />
       <Kpi label="Waste" value={peso(wv)} delta={deltaEl(wv, wvP, (v) => peso(v), true)} spark={wks.map((x) => sum(wasteIn(set_, x.a, x.b).map((z) => z[2])))} sparkColor="var(--warn)"
         />
-      <Kpi label="Waste cost as % of purchase value" value={sh === null ? "—" : pct(sh, 1)}
+      <Kpi label="Waste cost / value received" value={sh === null ? "—" : pct(sh, 1)}
         delta={<span>{sh === null ? "No purchase value in this period" : `${peso(wv)} waste ÷ ${peso(pu)} received`}</span>}
-        info="Recorded spoilage and expiry cost divided by the value of ingredients received in the same period and filters. Receipts, including emergency purchases, are valued at standard ingredient cost." />
-      <Kpi act={{ page: "waste", tab: "when", patch: top ? { ing: +top[0], sel: +top[0] } : {}, hint: "Its records" }} label="Biggest loss" value={top ? BYID[top[0]].name : "–"} delta={<span className="t-flat">{top ? `${peso(top[1])} · ${pct(wv ? top[1] / wv : 0, 0)} of the waste` : "no waste recorded"}</span>}
+        info="Waste cost as a share of the value of ingredients received in the same period and filters. Receipts, including emergency purchases, are valued at standard ingredient cost." />
+      <Kpi act={{ page: "waste", tab: "when", patch: top ? { ing: +top[0], sel: +top[0] } : {}, hint: "Its records" }} label="Highest waste cost" value={top ? BYID[top[0]].name : "–"} delta={<span className="t-flat">{top ? `${peso(top[1])} · ${pct(wv ? top[1] / wv : 0, 0)} of the waste` : "no waste recorded"}</span>}
         />
     </Kpis>
   );
@@ -171,9 +171,9 @@ export function WastePage({ F }) {
           ) : <div className="empty">No waste recorded in this period.</div>}
         </div>
         <div className="panel c5">
-          <div className="ph"><h2>Waste as a share of what was bought</h2><Info t="Waste as a share of purchases. Short-life items lose most; smaller, more frequent deliveries help." /></div>
+          <div className="ph"><h2>Waste cost as a share of received value</h2><Info t="Recorded spoilage and expiry cost divided by the value of ingredients received in the selected period. Short-life items lose most; smaller, more frequent deliveries may help." /></div>
           {shareRows.length ? (
-            <HBars fill items={shareRows} fmt={(v) => pct(v, 1)} axis={(v) => pct(v, 0)} click label="Waste share of purchases" labelWidth={150} color="var(--warn)"
+            <HBars fill items={shareRows} fmt={(v) => pct(v, 1)} axis={(v) => pct(v, 0)} click label="Waste cost / value received" labelWidth={150} color="var(--warn)"
               onRow={(id) => set({ ing: +id, sel: +id })} />
           ) : <div className="empty">No waste recorded in this period.</div>}
         </div>

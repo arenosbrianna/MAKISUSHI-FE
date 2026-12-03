@@ -77,7 +77,7 @@ export function RiskPanels({ F }) {
           bars={[{ vals: out.withp, name: "Stock left at the end of the day", fmt: (v) => qty(v, sel.uom),
             colors: out.withp.map((v, k) => (out.path.short[k] > 1e-6 ? "#DC2626" : !mk && v < lv.reorder ? "#D97706" : "var(--accent)")),
             texts: out.withp.map((_, k) => (out.path.short[k] > 1e-6 ? ["short " + qty(out.path.short[k], sel.uom), "#B91C1C"] : out.del[k] > 0 ? ["+" + qty(out.del[k], sel.uom), "#047857"] : null)) }]} />
-        <Legend items={[["Stock left at the end of the day", "var(--accent)"], ...(mk ? [] : [["Below the order level", "#D97706"], ["Dashed line: order when below " + qty(lv.reorder, sel.uom), "var(--bad)"]]), ["Short: not covered", "#DC2626"], ["+ delivery that arrives that day", "#047857"]]} />
+        <Legend items={[["Stock left at the end of the day", "var(--accent)"], ...(mk ? [] : [["Below the reorder point", "#D97706"], ["Dashed line: reorder when below " + qty(lv.reorder, sel.uom), "var(--bad)"]]), ["Short: not covered", "#DC2626"], ["+ delivery that arrives that day", "#047857"]]} />
       </>
     );
   }
@@ -89,7 +89,7 @@ export function RiskPanels({ F }) {
   return (
     <>
       <div className="panel c8">
-        <div className="ph"><h2>Stock in the next {sel ? riskRunOut(sel, S.wi).withp.length : D.fdates.length} days</h2><Info t="Stock left at the end of each day if the plan is followed: yesterday's stock, minus forecast use, plus deliveries. Oldest batches are used first." /></div>
+        <div className="ph"><h2>Stock in the next {sel ? riskRunOut(sel, S.wi).withp.length : D.fdates.length} days</h2><Info t="Stock left at the end of each day if the plan is followed: yesterday's stock, minus forecast use, plus deliveries. The stock that expires soonest is used first." /></div>
         <div className="risk-ctl">
           <label>Ingredient
             <select id="selIng" value={sel ? sel.id : ""} onChange={(e) => set({ sel: +e.target.value })}>

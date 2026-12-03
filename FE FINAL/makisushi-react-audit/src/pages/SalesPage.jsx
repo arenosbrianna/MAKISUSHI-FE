@@ -173,11 +173,11 @@ export function SalesPage({ F }) {
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} onGo={goto} />
-          <Kpi label="Average per order line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
-            info="Net sales per order line, not per receipt." onGo={goto} />
+          <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} info="Sales after discounts, before ingredient and other operating costs." onGo={goto} />
+          <Kpi label="Average sales per recorded line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
+            info="Net sales divided by recorded menu-item lines. This is not the average customer receipt." onGo={goto} />
           <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""} onGo={goto} />
-          <Kpi label="Year-over-year growth" value={yoy === null ? "–" : (yoy >= 0 ? "+" : "−") + Math.abs(yoy * 100).toFixed(1) + "%"}
+          <Kpi label="Change vs same days last year" value={yoy === null ? "–" : (yoy >= 0 ? "+" : "−") + Math.abs(yoy * 100).toFixed(1) + "%"}
             delta={<span className="t-flat">{yoy === null ? "no earlier year in the data" : yLab(curW.a, curW.b) + " against " + yLab(prevW.a, prevW.b)}</span>}
             info="Against the same days a year earlier." onGo={goto} />
         </Kpis>

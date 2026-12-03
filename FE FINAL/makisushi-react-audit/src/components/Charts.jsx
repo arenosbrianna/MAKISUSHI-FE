@@ -713,7 +713,7 @@ export function MenuMatrix({ pts, xMid, yMid, fx, fy, h = 340 }) {
 // and single points for comparison (for example what the restaurant did). Down and to the left is better.
 export function TradeoffChart({ frontier, marks = [], h = 330 }) {
   const tipOf = (p) => (
-    <div className="rc-tip"><b>{p.label}</b><div>{num(p.x)} stock-outs · ₱{num(p.y)} waste{p.extra ? ` · ${p.extra}` : ""}</div></div>
+    <div className="rc-tip"><b>{p.label}</b><div>{num(p.x)} run-out events · ₱{num(p.y)} waste{p.extra ? ` · ${p.extra}` : ""}</div></div>
   );
   // plain one-line labels (Recharts' own labels wrap to the width of the dot); a frontier point can ask for
   // its label below and to the left (lpos: "below") when the point above it is close
@@ -723,11 +723,11 @@ export function TradeoffChart({ frontier, marks = [], h = 330 }) {
     return <text x={x + width / 2 + (below ? -8 : dx)} y={y + height / 2 + (below ? 16 : dy)} textAnchor={below ? "end" : anchor} style={style}>{value}</text>;
   };
   return (
-    <div className="rc" style={{ height: h }} aria-label="Waste against stock-outs">
+    <div className="rc" style={{ height: h }} aria-label="Waste against run-out events">
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 18, right: 90, bottom: 22, left: 6 }}>
           <XAxis type="number" dataKey="x" tick={TICK} tickLine={false} axisLine={{ stroke: "var(--line)" }} domain={[0, "auto"]} tickFormatter={tf(num)}
-            label={{ value: "Stock-outs in a year →", position: "insideBottomRight", offset: -14, fill: "#64748B", fontSize: 11 }} />
+            label={{ value: "Run-out events in a year →", position: "insideBottomRight", offset: -14, fill: "#64748B", fontSize: 11 }} />
           <YAxis type="number" dataKey="y" width={60} tick={TICK} tickLine={false} axisLine={false} domain={[0, "auto"]} tickFormatter={tf(kpeso)}
             label={{ value: "Waste →", angle: -90, position: "insideLeft", offset: 14, fill: "#64748B", fontSize: 11 }} />
           <Tooltip cursor={false} isAnimationActive={false} content={({ active, payload }) => (active && payload && payload[0] ? tipOf(payload[0].payload) : null)} />

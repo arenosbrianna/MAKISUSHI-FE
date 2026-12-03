@@ -42,15 +42,15 @@ export function Icon({ name, size = 20 }) {
 // the icon of a KPI card, from the words of its label
 // each card's own icon (by its exact name); the word rules below are the fallback
 const KPI_ICONS = {
-  "Ran out": "alert", "Demand served": "check", "Waste": "waste", "Ingredient cost": "percent", "Weekly spend": "coins",
-  "Net sales": "coins", "Average per order line": "tag", "Items sold": "bag", "Year-over-year growth": "trendup",
+  "Ran out": "alert", "Run-out events": "alert", "Demand served": "check", "Demand covered": "check", "Waste": "waste", "Ingredient cost": "percent", "Perishable spend / sales": "percent", "Weekly spend": "coins",
+  "Net sales": "coins", "Average per order line": "tag", "Average sales per recorded line": "tag", "Items sold": "bag", "Year-over-year growth": "trendup", "Change vs same days last year": "trendup",
   "Used in period": "box", "Last 7 days": "clock", "Staff meals": "user", "Busiest day": "calendar",
-  "Next 7 days": "calendar", "Hard to forecast": "alert", "Forecast error": "target",
-  "Spoilage · Expiry": "clock", "Waste cost as % of purchase value": "percent", "Biggest loss": "fire",
-  "Stock on hand": "box", "Days on hand": "calendar", "Stock turnover": "repeat", "Cost of running out": "coins",
-  "Stockouts": "alert", "Emergency buys": "cart", "Lost sales": "ban",
+  "Next 7 days": "calendar", "Hard to forecast": "alert", "Less predictable": "alert", "Forecast error": "target", "Typical weekly miss": "target",
+  "Spoilage · Expiry": "clock", "Waste cost as % of purchase value": "percent", "Waste cost / value received": "percent", "Biggest loss": "fire", "Highest waste cost": "fire",
+  "Stock on hand": "box", "Stock value (₱)": "box", "Days on hand": "calendar", "Stock turnover": "repeat", "Stock used monthly": "repeat", "Cost of running out": "coins",
+  "Stockouts": "alert", "Emergency buys": "cart", "Lost sales": "ban", "Lost-sale events": "ban",
   "To thaw or prep": "snow", "To buy today": "cart", "Dishes to promote": "tag",
-  "Recorded": "list", "Followed": "check", "Spent vs planned": "coins", "Stockout days per order": "alert",
+  "Recorded": "list", "Followed": "check", "Orders recorded": "list", "Ordered as recommended": "check", "Spent vs planned": "coins", "Actual spend vs plan": "coins", "Stockout days per order": "alert", "Run-out days per recommendation": "alert",
 };
 export function kpiIcon(label) {
   if (KPI_ICONS[label]) return KPI_ICONS[label];

@@ -56,7 +56,7 @@ function FollowedOutcomes({ records }) {
   const [metric, setMetric] = useState("days");
   const weeks = followedOutcomes(records);
   const isWaste = metric === "cost", fmt = isWaste ? (value) => peso(value, 2) : num;
-  const chartLabel = isWaste ? "Recorded waste cost" : "Recorded stockout days across ingredients";
+  const chartLabel = isWaste ? "Recorded waste cost" : "Recorded run-out days across ingredients";
   const axis = isWaste ? (value) => value >= 1000 ? kpeso(value) : peso(value) : num;
   const bars = [
     { name: "Previous week", color: "#64748B", vals: weeks.map((w) => w.before[metric]), fmt },
@@ -65,9 +65,9 @@ function FollowedOutcomes({ records }) {
   const count = sum(weeks.map((w) => w.ingredients));
   return <section className="panel" style={{ flex: "none", marginBottom: 12 }}>
     <div className="ph" style={{ flexWrap: "wrap", gap: 8 }}>
-      <h2 style={{ flex: "1 1 280px" }}>Recorded outcomes after following recommendations</h2>
+      <h2 style={{ flex: "1 1 280px" }}>Recorded outcomes after using the recommendations</h2>
       {weeks.length > 0 && <div className="seg" aria-label="Outcome measure" role="group">
-        <button aria-pressed={!isWaste} onClick={() => setMetric("days")}>Stockout days</button>
+        <button aria-pressed={!isWaste} onClick={() => setMetric("days")}>Run-out days</button>
         <button aria-pressed={isWaste} onClick={() => setMetric("cost")}>Waste cost</button>
       </div>}
     </div>
@@ -78,7 +78,7 @@ function FollowedOutcomes({ records }) {
       <Legend items={bars.map((bar) => [bar.name + " · " + fmt(sum(bar.vals)), bar.color])} />
     </> : <p className="note">{records.some((row) => row.implemented)
       ? `The chart appears when the plan week and the previous week both have complete inventory records. Inventory data through ${fd(LAST, true)}.`
-      : "Save a recommendation as followed to track its outcomes once the plan week is complete."}</p>}
+      : "Save whether the recommendation was followed to track its outcomes once the plan week is complete."}</p>}
   </section>;
 }
 
@@ -208,15 +208,15 @@ export function TrackPage() {
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Recorded" value={`${savedLines.length} of ${lines.length}`} delta={<span className="t-flat">recommended orders in this plan</span>}
-            info="How many of the plan's recommended orders have a record of what was done." />
-          <Kpi label="Followed" value={savedLines.length ? pct(nFollowed / savedLines.length, 0) : "–"} delta={<span className="t-flat">{nFollowed} of {savedLines.length} recorded</span>}
-            info="Share of the recorded orders that were placed as recommended." />
-          <Kpi label="Spent vs planned" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
+          <Kpi label="Orders recorded" value={`${savedLines.length} of ${lines.length}`} delta={<span className="t-flat">recommended orders in this plan</span>}
+            info="How many recommended orders have a saved answer and actual quantity." />
+          <Kpi label="Ordered as recommended" value={savedLines.length ? pct(nFollowed / savedLines.length, 0) : "–"} delta={<span className="t-flat">{nFollowed} of {savedLines.length} recorded</span>}
+            info="Share of saved orders marked Yes because the recommended amount was ordered. Enter the actual amount separately in the table." />
+          <Kpi label="Actual spend vs plan" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
             info="What was really ordered (at standard cost) against the plan, for the recorded orders." />
-          <Kpi act={{ page: "inv", tab: "outs", hint: "Stockouts" }} label="Stockout days per order" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
+          <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Run-out days per recommendation" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
             delta={<span className="t-flat">{dN === null ? "followed orders" : `followed · ${dN.toFixed(1)} when not followed`}</span>}
-            info="Average days run out per order, followed vs not. Filled in once the week is over." />
+            info="Average number of calendar days an ingredient was out of stock for each saved recommendation. This counts days, not run-out events; filled in after the week ends." />
         </Kpis>
         <TabBar id="ttabs" list={[...weeks.map((w) => ["w" + w, (w === 1 ? "This week" : "Next week") + " · " + fiso(lines.find((l) => l.p.week === w).ws)]), ["hist", "History"]]} value={ttab} onChange={(v) => set({ ttab: v })} />
       </div>
@@ -231,11 +231,11 @@ export function TrackPage() {
                 <Chip cls="flat">{rows.filter((l) => saved(l)).length} of {rows.length} recorded</Chip>
                 {undo && <button className="btn noprint" style={{ marginLeft: "auto" }} disabled={!!busy} onClick={undoLast}>Undo last save</button>}
                 <button className="btn pri noprint" style={{ marginLeft: undo ? 8 : "auto" }} disabled={!!busy} onClick={() => saveAll(rows)}>Save all</button>
-                <Info t="Yes if ordered as recommended, No if not or changed. Enter what you really ordered." />
+                <Info t="Choose Yes only if you ordered the recommended amount; choose No otherwise. Enter the actual quantity ordered separately. Waste and run-out days are filled from records after the week ends." />
               </div>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Ingredient</th><th>Recommended</th><th>Followed?</th><th className="n">Really ordered</th><th className="n" data-t="Filled in from the records after the week">Waste</th><th className="n" data-t="Filled in from the records after the week">Stockout days</th><th></th></tr></thead>
+                  <thead><tr><th>Ingredient</th><th>Recommended</th><th>Ordered as recommended?</th><th className="n">Actual quantity ordered</th><th className="n" data-t="Recorded waste for the ingredient after the week ends">Waste</th><th className="n" data-t="Number of calendar days the ingredient was out of stock after the week ends">Run-out days</th><th></th></tr></thead>
                   <tbody>
                     {rows.map((l) => {
                       const st = state(l), s = saved(l), rec = l.ended ? fromRecords(l) : null, dirty = !!draft[key(l)];
@@ -272,15 +272,15 @@ export function TrackPage() {
         {ttab === "hist" && (
           <>
             <div className="panel c4">
-              <div className="ph"><h2>Recommendations followed</h2><Info t="Share of all saved records where the recommended order was placed." /></div>
-              {history.length ? <Donut items={[["Followed", sum(history.map((h) => h.yes))], ["Not followed", sum(history.map((h) => h.n - h.yes))]]} colors={["#10B981", "#F59E0B"]} size="auto" center={pct(sum(history.map((h) => h.yes)) / Math.max(1, sum(history.map((h) => h.n))), 0)} sub="followed" label="Recommendations followed" /> : <div className="empty">No decisions recorded yet.</div>}
+              <div className="ph"><h2>Orders placed as recommended</h2><Info t="Share of saved orders marked Yes because the recommended amount was ordered." /></div>
+              {history.length ? <Donut items={[["Ordered as recommended", sum(history.map((h) => h.yes))], ["Not ordered as recommended", sum(history.map((h) => h.n - h.yes))]]} colors={["#10B981", "#F59E0B"]} size="auto" center={pct(sum(history.map((h) => h.yes)) / Math.max(1, sum(history.map((h) => h.n))), 0)} sub="ordered as recommended" label="Orders placed as recommended" /> : <div className="empty">No decisions recorded yet.</div>}
             </div>
             <div className="panel c8">
           <div className="ph"><h2>Decision history</h2></div>
           {history.length ? (
             <div className="tablewrap">
               <table>
-                <thead><tr><th>Week of</th><th className="n">Orders recorded</th><th className="n">Followed</th><th className="n">Not followed</th><th className="n">Stockout days</th><th>Last recorded</th></tr></thead>
+                <thead><tr><th>Week of</th><th className="n">Orders recorded</th><th className="n">Ordered as recommended</th><th className="n">Not as recommended</th><th className="n">Run-out days</th><th>Last recorded</th></tr></thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.ws}>
@@ -293,7 +293,7 @@ export function TrackPage() {
               </table>
             </div>
           ) : <div className="empty">No decisions recorded yet. Record each order on This week after you place it.</div>}
-          <NoteTip t={(otherPlan ? "Records are kept against the stored Balanced plan. " : "") + "Waste and stockout days fill in once the week's data is uploaded."} />
+          <NoteTip t={(otherPlan ? "Records are kept against the stored Balanced plan. " : "") + "Waste and run-out days fill in once the week's data is uploaded."} />
             </div>
           </>
         )}
