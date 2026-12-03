@@ -49,7 +49,7 @@ const KPI_ICONS = {
   "Spoilage · Expiry": "clock", "Waste cost as % of purchase value": "percent", "Waste cost / value received": "percent", "Biggest loss": "fire", "Highest waste cost": "fire",
   "Stock on hand": "box", "Stock value (₱)": "box", "Days on hand": "calendar", "Stock turnover": "repeat", "Stock used monthly": "repeat", "Cost of running out": "coins",
   "Stockouts": "alert", "Emergency buys": "cart", "Lost sales": "ban", "Lost-sale events": "ban",
-  "To thaw or prep": "snow", "To buy today": "cart", "Dishes to promote": "tag",
+  "To buy today": "cart", "Dishes to promote": "tag",
   "Recorded": "list", "Followed": "check", "Orders recorded": "list", "Ordered as recommended": "check", "Spent vs planned": "coins", "Actual spend vs plan": "coins", "Stockout days per order": "alert", "Run-out days per recommendation": "alert",
 };
 export function kpiIcon(label) {

@@ -55,7 +55,7 @@ function buildReports(F, S) {
       ...pr.map((r) => [r.i.name, r.i.store, Math.round(r.total), Math.round(r.dishNeed), Math.round(r.staff), Math.round(r.on), r.i.uom, r.packs, Math.round(r.buyQty), Math.round(r.buyCost), r.i.supname])];
     const top = pr.slice().sort((a, b) => b.total * b.i.cost - a.total * a.i.cost).slice(0, 10);
     out.push({ id: "prep", title: "Daily prep list", desc: "Tomorrow's ingredient quantities for menu dishes and recorded staff/other kitchen use, shown in each ingredient's unit. Order costs are estimates from recorded ingredient costs.", rows, file: "daily_prep",
-      facts: [["To buy", num(pr.filter((r) => r.short || r.fresh).length)], ["To thaw or prepare", num(pr.filter((r) => !r.short && !r.fresh).length)], ["Estimated buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
+      facts: [["To buy", num(pr.filter((r) => r.short || r.fresh).length)], ["Estimated buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
       chartTitle: "Estimated value of tomorrow's need and current stock (standard ingredient cost)",
       chart: <HBars fill items={top.map((r) => [r.i.name, r.total * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Needed tomorrow" labelWidth={170}
         marks={[{ vals: top.map((r) => Math.min(r.on * r.i.cost, Math.max(...top.map((x) => x.total * x.i.cost)) * 1.2)), color: "var(--bad)", name: "On hand" }]} /> });
