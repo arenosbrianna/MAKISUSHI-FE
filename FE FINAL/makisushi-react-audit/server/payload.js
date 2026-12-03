@@ -263,7 +263,7 @@ async function buildFromSnapshot() {
       month_total_php: round(mtd + planned + market, 2), headroom_php: round(budgetBase - (mtd + planned + market), 2),
       cap_for_orders_php: round(budgetBase - mtd - market, 2), cap_binding: planned > budgetBase - mtd - market,
     };
-    return { id: opt.opt_run_id, level: service, policy: opt.policy, purchase_php: round(+opt.purchase_php, 2), status: opt.solver_status,
+    return { id: opt.opt_run_id, generated_at: opt.created_at, level: service, policy: opt.policy, purchase_php: round(+opt.purchase_php, 2), status: opt.solver_status,
       objective: round(+opt.objective_php, 0), plan_start: opt.plan_start, horizon: opt.horizon_weeks, method: `Weekly ${opt.solve_method} planner`,
       budget: budgetBase, plan, deliveries, budget_check };
   }
@@ -279,7 +279,7 @@ async function buildFromSnapshot() {
     const dbRun = planRuns.find((r) => dbPrio[key].test(r.policy || ""));
     if (dbRun) {
       planRuns.splice(planRuns.indexOf(dbRun), 1);
-      prioRuns.push({ ...dbRun, id: key, owner: key, bt: pp ? pp.backtest : null });
+      prioRuns.push({ ...dbRun, id: key, stored_id: dbRun.id, owner: key, bt: pp ? pp.backtest : null });
       continue;
     }
     if (!pp) continue;
@@ -308,6 +308,7 @@ async function buildFromSnapshot() {
   };
   const optOut = {
     run_id: defRun.id,
+    generated_at: defRun.generated_at,
     budget_check,
     method: defRun.method,
     status: defRun.status,
@@ -376,7 +377,7 @@ async function buildFromSnapshot() {
     upload: { sku, names, bom, prof }, isales, items,
     longRange: readLongRange(),
     serviceLevels: readJson("service_levels.json"),
-    planRuns: [...planRuns, ...prioRuns].map((r) => ({ id: r.id, owner: r.owner || null, bt: r.bt || null, level: r.level, policy: r.policy, purchase_php: r.purchase_php, status: r.status, objective: r.objective, budget_check: r.budget_check, plan: r.plan, deliveries: r.deliveries })),
+    planRuns: [...planRuns, ...prioRuns].map((r) => ({ id: r.id, stored_id: r.stored_id, plan_start: r.plan_start, generated_at: r.generated_at, horizon: r.horizon, method: r.method, owner: r.owner || null, bt: r.bt || null, level: r.level, policy: r.policy, purchase_php: r.purchase_php, status: r.status, objective: r.objective, budget_check: r.budget_check, plan: r.plan, deliveries: r.deliveries })),
     defaultRun: defRun.id,
     loaded_at: new Date().toISOString(),
   };

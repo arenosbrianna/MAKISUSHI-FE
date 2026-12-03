@@ -100,7 +100,7 @@ export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shad
   return (
     <div className="rc" style={{ height: h }}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 12, right: usesRight ? 46 : 10, left: 0, bottom: 6 }}>
+        <ComposedChart data={data} accessibilityLayer title={[...bars, ...lines].map((series) => series.name).filter(Boolean).join(" / ") || "Chart"} margin={{ top: 12, right: usesRight ? 46 : 10, left: 0, bottom: 6 }}>
           <XAxis dataKey="x" tick={TICK} interval={every} minTickGap={6} tickLine={false} axisLine={{ stroke: "var(--line)" }} height={26} />
           <YAxis yAxisId="l" width={46} tick={TICK} tickLine={false} axisLine={false} domain={nt ? [0, nt.max] : [0, "auto"]} ticks={nt ? nt.ticks : undefined} interval={nt ? 0 : undefined} tickFormatter={tf(yfmt || num)} />
           {usesRight && <YAxis yAxisId="r" orientation="right" width={46} tick={TICK} tickLine={false} axisLine={false} domain={[0, "auto"]} tickFormatter={tf(y2fmt || num)} />}

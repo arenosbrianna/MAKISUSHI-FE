@@ -11,17 +11,17 @@ export function filtersFor(S) {
   const page = S.page, tab = tabOf(page, S);
   const none = {};
   switch (page) {
-    case "today": return { period: true };
-    case "reports": return { period: true };
+    case "today": return none;
+    case "reports": return { period: ["sales", "waste", "use"].includes(S.report) };
     case "track": return none;
     case "sales": return tab === "overview" || tab === "products"
       ? { period: true, menuCategory: true, channel: true }
       : { period: true, storage: true, supplier: true, ingredient: true };
     case "waste": return { period: true, storage: true, supplier: true, ingredient: true };
-    case "inv": return { period: true, storage: true, supplier: true, ingredient: true };
+    case "inv": return { period: tab === "outs", storage: true, supplier: true, ingredient: tab !== "risk" };
     case "pred": return tab === "weather" ? { weatherYear: true } : { storage: true, supplier: true, ingredient: true };
     case "buy":
-      if (tab === "level") return none;
+      if (tab === "level" || tab === "next") return none;
       return { storage: true, supplier: true };
     default: return none;
   }
@@ -56,7 +56,7 @@ export function Controls() {
   return (
     <>
       {use.period && slicer("Period", (
-        <select id="f-period" value={periodCur} onChange={(e) => onPeriod(e.target.value)}>
+        <select id="f-period" aria-label="Period" value={periodCur} onChange={(e) => onPeriod(e.target.value)}>
           <optgroup label="Recent">
             {rangeChoices().map((r) => <option key={r[0]} value={"d:" + r[0]}>{SHORTS[r[0]] ? "Last " + SHORTS[r[0]] : "All data"}</option>)}
           </optgroup>
@@ -66,44 +66,44 @@ export function Controls() {
         </select>
       ))}
       {use.period && S.year ? slicer("Month", (
-        <select id="f-month" value={S.month} onChange={(e) => set({ month: e.target.value })}>
+        <select id="f-month" aria-label="Month" value={S.month} onChange={(e) => set({ month: e.target.value })}>
           <option value="">Whole year</option>
           {monthsOf.map((m) => <option key={m} value={m}>{MONTHS[m]}</option>)}
         </select>
       )) : null}
       {use.weatherYear && slicer("Year", (
-        <select id="f-wyear" value={S.wyear || ""} onChange={(e) => set({ wyear: e.target.value })}>
+        <select id="f-wyear" aria-label="Year" value={S.wyear || ""} onChange={(e) => set({ wyear: e.target.value })}>
           <option value="">All years</option>
           {yrs.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
       ))}
       {use.menuCategory && slicer("Menu category", (
-        <select id="f-cat" value={S.cat} onChange={(e) => set({ cat: e.target.value })}>
+        <select id="f-cat" aria-label="Menu category" value={S.cat} onChange={(e) => set({ cat: e.target.value })}>
           <option value="">All</option>
           {D.cats.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       ))}
       {use.channel && D.chans && D.chans.length > 1 && slicer("Channel", (
-        <select id="f-chan" value={S.chan || ""} onChange={(e) => set({ chan: e.target.value })}>
+        <select id="f-chan" aria-label="Channel" value={S.chan || ""} onChange={(e) => set({ chan: e.target.value })}>
           <option value="">All</option>
           {D.chans.map((c) => <option key={c} value={c}>{chanName(c)}</option>)}
         </select>
       ))}
       {use.storage && slicer("Storage", (
-        <select id="f-store" value={S.store || ""} onChange={(e) => keepIng({ store: e.target.value })}>
+        <select id="f-store" aria-label="Storage" value={S.store || ""} onChange={(e) => keepIng({ store: e.target.value })}>
           <option value="">Chilled and frozen</option>
           <option value="chilled">Chilled only</option>
           <option value="frozen">Frozen only</option>
         </select>
       ))}
       {use.supplier && slicer("Supplier", (
-        <select id="f-sup" value={S.sup || ""} onChange={(e) => keepIng({ sup: +e.target.value || 0 })}>
+        <select id="f-sup" aria-label="Supplier" value={S.sup || ""} onChange={(e) => keepIng({ sup: +e.target.value || 0 })}>
           <option value="">All</option>
           {suppliers.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       ))}
       {use.ingredient && slicer("Ingredient", (
-        <select id="f-ing" value={S.ing || ""} onChange={(e) => set({ ing: +e.target.value || 0, sel: +e.target.value || 0 })}>
+        <select id="f-ing" aria-label="Ingredient" value={S.ing || ""} onChange={(e) => set({ ing: +e.target.value || 0, sel: +e.target.value || 0 })}>
           <option value="">All ({ingredients.length})</option>
           {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select>

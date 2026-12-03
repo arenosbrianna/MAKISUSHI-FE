@@ -9,6 +9,8 @@ import { HBars, StackCols, Donut, StackH } from "../components/Charts.jsx";
 import { Kpi, Kpis, deltaEl, TabBar, Chip, Legend, Info, NoteTip, AggSeg } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
 import { RiskPanels, TrimPanel, CoverPanel } from "./StockPanels.jsx";
+import { ExceptionList } from "./TodayPage.jsx";
+import { dateLabel, inventoryExceptions } from "../lib/operations.js";
 import { tabOf } from "../lib/constants.js";
 import { nice } from "./PrepPanel.jsx";
 
@@ -34,14 +36,13 @@ export function stockStatus(i) {
 // what this week's purchase plan does for the ingredient
 export function planAction(i) {
   const p1 = planRow(i.id, 1), p2 = planRow(i.id, 2);
-  if (p1 && p1.rule === "daily market buy") return `Buy fresh each day: about ${qty(p1.demand / 7, i.uom)} a day`;
-  if (p1 && p1.qty > 0) {
-    if (p1.rule === "daily market buy") return `Buy fresh each day: ${qty(p1.qty, i.uom)} this week`;
-    const a = firstArrival(i.id, 1);
-    return `Order ${qty(p1.qty, i.uom)}${a ? " · arrives " + fiso(a) : ""}`;
+  if (p1 && p1.rule === "daily market buy") return `Daily market estimate: ${qty(p1.demand / 7, i.uom)} per day`;
+  if (p1?.qty > 0) {
+    const arrival = firstArrival(i.id, 1);
+    return `Planned ${qty(p1.qty, i.uom)}${arrival ? " · arrival " + dateLabel(arrival) : ""}`;
   }
-  if (p2 && p2.qty > 0) return `No order this week; ${qty(p2.qty, i.uom)} next week`;
-  return "No order for 2 weeks";
+  if (p2?.qty > 0) return `${qty(p2.qty, i.uom)} planned for week 2`;
+  return "No planned order";
 }
 export const statusText = (st) => (st.r === "bad" ? "Ran out" : st.r === "warn" ? "Short before delivery" : st.over ? "Overstocked" : "OK");
 const sevOf = (st) => (st.r === "bad" ? 0 : st.r === "warn" ? 1 : st.over ? 2 : 3);
@@ -94,6 +95,17 @@ function InvKpis({ F }) {
 }
 
 export function InvPage({ F }) {
+  const { S } = useApp();
+  if (tabOf("inv", S) === "monitor") return (
+    <section className="panel workflow-card">
+      <h2>Stock and expiry exceptions</h2>
+      <ExceptionList rows={inventoryExceptions(F)} />
+    </section>
+  );
+  return <InventoryDetails F={F} />;
+}
+
+function InventoryDetails({ F }) {
   const { S, set, exp } = useApp();
   const soView = S.soView || "all", setSoView = (v) => set({ soView: v });
   const ids = F.map((i) => i.id), set_ = new Set(ids), w = win(S), hasPrev = w.pb >= 0 && w.pa <= w.pb;
@@ -136,7 +148,7 @@ export function InvPage({ F }) {
     ["Action", flagged.length ? `${flagged.length} ${flagged.length === 1 ? "ingredient needs" : "ingredients need"} attention: ${flagged.slice(0, 3).map((r) => r.i.name).join(", ")}.` : "No ingredient should run short before its next delivery."],
   ];
 
-  exp.current.stock = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Daily use (forecast)", "Days left", "Order when below", "Target stock", "Status", "This week's plan"],
+  exp.current.stock = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Daily use (forecast)", "Days left", "Order when below", "Target stock", "Status", "Plan week 1"],
     ...tableRows.map(({ i, st }) => [i.name, Math.round(st.close), i.uom, Math.round(st.close * i.cost), i.uom === "pc" ? Math.round(st.u) : Math.round(st.u * 10) / 10,
       st.d >= 99 ? "" : Math.round(st.d), Math.round(st.below), Math.round(st.par), statusText(st), planAction(i)])];
 
@@ -166,11 +178,11 @@ export function InvPage({ F }) {
               </div>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Ingredient</th><th className="n">On hand</th><th className="n">Lasts about</th><th className="n" data-t="Expected use until an order arrives, plus safety stock. Below it, order now.">Order when below</th><th className="n" data-t="Expected use until the delivery after next, plus safety stock. An order brings the stock up to it.">Target stock</th><th className="n">Lead time</th><th data-t="The batch on hand that expires first, and how much of it is left">Expires first</th><th>Status</th><th>This week's plan</th></tr></thead>
+                  <thead><tr><th>Ingredient</th><th className="n">On hand</th><th className="n">Lasts about</th><th className="n" data-t="Expected use until an order arrives, plus safety stock. Below it, order now.">Order when below</th><th className="n" data-t="Expected use until the delivery after next, plus safety stock. An order brings the stock up to it.">Target stock</th><th className="n">Lead time</th><th data-t="The batch on hand that expires first, and how much of it is left">Expires first</th><th>Status</th><th>Plan week 1</th></tr></thead>
                   <tbody>
                     {shown.length ? shown.map(({ i, st }) => (
-                      <tr key={i.id} className="click" onClick={() => set({ sel: i.id, itab: "risk" })}>
-                        <td><b>{i.name}</b><small>{i.store}</small></td>
+                      <tr key={i.id} >
+                        <td><button type="button" className="linkbtn" onClick={() => set({ sel: i.id, itab: "risk", wi: 1 })}>{i.name}</button><small>{i.store}</small></td>
                         <td className="n">{qty(st.close, i.uom)}</td>
                         <td className="n">{st.d >= 99 ? "–" : daysWord(st.d)}</td>
                         <td className="n" data-t={`Expected use over the ${daysWord(Math.max(1, i.lead))} lead time (${qty(st.lv.mu * Math.max(1, i.lead), i.uom)}) + safety stock (${qty(st.lv.ss, i.uom)}) = ${qty(st.below, i.uom)}`}>{qty(st.below, i.uom)}</td>

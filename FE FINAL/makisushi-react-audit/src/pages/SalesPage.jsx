@@ -184,15 +184,26 @@ export function SalesPage({ F }) {
             info="Against the same days a year earlier." onGo={goto} />
         </Kpis>
       </div>
-      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+      <div className={tab === "overview" ? "workflow" : "grid canvas"}>
         {up && <UploadSalesPanel up={up} />}
         {tab === "overview" && (
           <>
-            <div className="panel c8">
-              <div className="ph"><h2>Sales trend{trendLines.length > 1 ? " by year" : ""}</h2><Info t="One line per year over the same days. A year the data does not cover is left out." /></div>
+            <section className="panel workflow-card">
+              <div className="ph"><h2>Sales trend</h2>
+                <button className="btn noprint" type="button" aria-pressed={!!S.compareSales} onClick={() => set({ compareSales: !S.compareSales })}>Compare years</button>
+              </div>
+              <p className="note">{S.cat || "All menu categories"} · {S.chan ? chanName(S.chan) : "All channels"}</p>
+              {!S.compareSales && <ComboChart x={stk.map((bucket) => bucket.label)} h={280} yfmt={kpeso}
+                lines={[{ vals: stk.map((bucket) => netIn(bucket.a, bucket.b)), color: "var(--accent)", name: "Net sales", fmt: peso }]} />}
+              {S.compareSales && <>
+              <div className="ph"><h3>Same period by year</h3><Info t="One line per year over the same days. A year the data does not cover is left out." /></div>
               <ComboChart x={trendX} h={240} yfmt={kpeso} lines={trendLines.map((l, k) => ({ vals: l.vals, color: l.color, w: l.color === "#94A3B8" ? 1.2 : k === trendLines.length - 1 ? 2.8 : 2.2, name: l.label, fmt: peso }))} />
               <div className="legend">{trendLines.filter((l) => l.color !== "#94A3B8").map((l) => <span key={l.label}><i style={{ background: l.color }} />{l.label}</span>)}{trendLines.some((l) => l.color === "#94A3B8") && <span><i style={{ background: "#94A3B8" }} />Earlier years ({trendLines.filter((l) => l.color === "#94A3B8").map((l) => l.label).join(", ")})</span>}{trendNote && <span>{trendNote}</span>}</div>
-            </div>
+              </>}
+            </section>
+            <details className="panel workflow-detail">
+              <summary>Sales breakdowns</summary>
+              <div className="grid">
             <div className="panel c4">
               <div className="ph"><h2>Sales by category</h2></div>
               {donutTop.length ? <HBars fill items={donutTop.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (net ? (v / net * 100).toFixed(1) : 0) + "%"} axis={kpeso} labelWidth={120} label="Sales by category" /> : <div className="empty">No sales in this period.</div>}
@@ -227,6 +238,8 @@ export function SalesPage({ F }) {
                   series={yoyW.map((c, j) => ({ name: c.label, color: yearCol(c), vals: yoyKeys.map((k) => yoyData[j][k] || 0) }))} />
               )) : <div className="empty">No sales in this period.</div>}
             </div>
+              </div>
+            </details>
           </>
         )}
         {tab === "products" && (

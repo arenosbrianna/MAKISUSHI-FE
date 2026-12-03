@@ -6,10 +6,11 @@ import { D, N, LAST, MON, XT, BYID, dateOf, wdOf, fd, fiso, monthsFrom, demandAt
 import { peso, kpeso, num, pct, qty, sum } from "../lib/format.js";
 import { heatHex, cellOf } from "../lib/color.js";
 import { ComboChart, DivCols, HeatChart, CorrelationBar, HBars, Donut, MiniForecast } from "../components/Charts.jsx";
-import { Kpi, Kpis, Legend, Chip, Info, TabBar, deltaEl, NoteTip } from "../components/ui.jsx";
+import { Kpi, Kpis, Legend, Chip, Info, deltaEl, NoteTip } from "../components/ui.jsx";
 import { useWeather } from "../lib/weather.js";
 import { SEASONS, seasonOfIso, nextSeason, seasonImpact, HOT_DAY, RAIN_DAY} from "../lib/seasons.js";
 import { weatherRecs } from "./recommend.js";
+import { dateLabel, planDates } from "../lib/operations.js";
 import { useApp } from "../AppContext.js";
 import { MODEL_NAMES, LR_BAND } from "../lib/constants.js";
 import { UploadForecastPanel } from "./UploadPanels.jsx";
@@ -36,14 +37,13 @@ export function confidence(id) {
 export function PredPage({ F }) {
   const { S, set } = useApp();
   const tab = TABS.some((t) => t[0] === S.ptab) ? S.ptab : "forecast";
-  const tabbar = <TabBar id="ptabs" list={TABS} value={tab} onChange={(v) => set({ ptab: v })} />;
-  if (tab === "weather") return <><div className="pb-head">{tabbar}</div><div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div></>;
-  if (tab === "year") return <YearAhead F={F} S={S} set={set} tabbar={tabbar} />;
-  if (tab === "byIng") return <ByIngredient F={F} tabbar={tabbar} />;
-  return <NextTwoWeeks F={F} tabbar={tabbar} />;
+  if (tab === "weather") return <><div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div></>;
+  if (tab === "year") return <YearAhead F={F} S={S} set={set} />;
+  if (tab === "byIng") return <ByIngredient F={F} />;
+  return <NextTwoWeeks F={F} />;
 }
 
-function NextTwoWeeks({ F, tabbar }) {
+function NextTwoWeeks({ F }) {
   const { up, set } = useApp();
   const E = D.engine, ids = F.map((i) => i.id), single = F.length === 1;
   const f = (v) => (single ? qty(v, F[0].uom) : peso(v));
@@ -69,7 +69,7 @@ function NextTwoWeeks({ F, tabbar }) {
   const histHi = [...hist, ...D.fdates.map((_, k) => (r1 ? fy[k] * r1.hi : sum(ids.map((id) => D.fcRaw[id].hi[k] * c(id)))))];
   const rng = (v, r) => (r ? `${f(rnd(v * r.lo))}–${f(rnd(v * r.hi))}` : "–");
   const rnd = (v) => (single ? v : Math.round(v / 100) * 100);
-  const histMarks = [[HD - 1, "Today"], ...fmarks.map(([k, l]) => [k + HD, l])];
+  const histMarks = [[HD - 1, "Snapshot"], ...fmarks.map(([k, l]) => [k + HD, l])];
 
   // per ingredient: expected use, the range, and how far to trust it
   const rows = F.map((i) => {
@@ -116,39 +116,41 @@ function NextTwoWeeks({ F, tabbar }) {
   // the same four-line form as Up to 1 year: Expected (with the change in pesos or kg), Range ("likely X to Y", as on the cards),
   // Not in the forecast, and one line for the tab (here the backup plan)
   const dN = aboutQ(Math.abs(next14 - lastN), single);
-  recs.push({ k: "Expected", t: `${f(next14)} in the next ${n14} days, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
+  recs.push({ k: "Expected", t: `${f(next14)} through ${dateLabel(D.fdates[n14 - 1])}, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
   recs.push({ k: "Range", t: r14 ? `likely ${f(rnd(next14 * r14.lo))} to ${f(rnd(next14 * r14.hi))} in the next ${n14} days${low.length ? "; hard to forecast: " + low.slice(0, 3).map((r) => r.i.name.replace(/ \(.*\)$/, "")).join(", ") : ""}` : "not enough past weeks to measure it" });
   recs.push({ k: "Not in the forecast", t: NOT_IN });
-  recs.push({ k: "Backup plan", t: `if use runs high, buy chilled items the same day at the grocery; test frozen items at +40% on Running out` });
+  recs.push({ k: "Backup plan", t: "Check usable stock against the forecast range and stress-test frozen items at +40% in Running out." });
 
+  const forecastEnd = dateLabel(D.fdates[n14 - 1]);
+  const historical = planDates().historical;
   const lineOf = (d, color) => [{ vals: d.act, color: "var(--accent)", name: "What was used", fmt: f }, { vals: d.fc, lo: d.lo, hi: d.hi, color, name: "Forecast", fmt: f }];
   return (
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Next 7 days" value={f(next7)} delta={<span className="t-flat">likely {rng(next7, r7)}</span>}
+          <Kpi label="First 7 forecast days" value={f(next7)} delta={<span className="t-flat">likely {rng(next7, r7)}</span>}
             info={`Actual use was in this range in ${r7 ? r7.inside : "–"} of ${r7 ? r7.n : "–"} weeks over the past year.`} />
-          <Kpi label={`Next ${n14} days`} value={f(next14)} delta={<span className="t-flat">likely {rng(next14, r14)}</span>}
+          <Kpi label={`Forecast through ${forecastEnd}`} value={f(next14)} delta={<span className="t-flat">likely {rng(next14, r14)}</span>}
             info={`The 14 days the plan covers. Actual use was in this range in ${r14 ? r14.inside : "–"} of ${r14 ? r14.n : "–"} periods over the past year.`} />
-          <Kpi act={{ page: "pred", tab: "byIng", hint: "By ingredient" }} label="Hard to forecast" value={`${low.length} of ${rows.length}`} delta={<span className="t-flat">low confidence: keep a bigger cushion</span>}
+          <Kpi act={{ page: "pred", tab: "byIng", hint: "By ingredient" }} label="Hard to forecast" value={`${low.length} of ${rows.length}`} delta={<span className="t-flat">weekly error above 40%</span>}
             info="Weekly forecast missed by over 40% in the past year. Keep a bigger cushion for these." />
           {wm !== null && <Kpi label="Forecast error" value={pct(wm, 1)} delta={<span className="t-flat">average miss per week, past year</span>}
             info={`A week forecast at ₱10,000 was off by about ${peso(10000 * wm)} either way.`} />}
         </Kpis>
-        {tabbar}
       </div>
-      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+      <div className="grid forecast-detail">
         <div className="panel c8">
           <div className="ph"><h2>Forecast of total use{single ? " · " + F[0].name : " (₱)"}</h2>
-            <Info t="Shaded band: where use falls 4 times in 5. Dotted lines: paydays and holidays." /></div>
+            <Info t="The shaded range is estimated from past errors. Dotted lines mark paydays and holidays." /></div>
           <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
           <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], ["Likely range", "var(--warn)"]]} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>What to expect</h2><Info t="Likely: where two weeks' use fell 8 times in 10 over the past year." /></div>
-          <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
+          <div className="ph"><h2>{historical ? "How to read this forecast" : "What to expect"}</h2><Info t="Likely: where two weeks' use fell 8 times in 10 over the past year." /></div>
+          <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
         </div>
         {up && <UploadForecastPanel up={up} />}
+        <details className="panel c12 workflow-detail"><summary>Ingredient and supplier breakdowns</summary><div className="grid">
         <div className="panel c8">
           <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t="Most use in the next 14 days, with each forecast's likely range. Click one to focus on it." /></div>
           <HBars items={topRows} fmt={single ? (v) => qty(v, F[0].uom) : (v) => peso(v)} axis={single ? num : kpeso} click onRow={(id) => set({ sel: +id, ing: +id })}
@@ -158,6 +160,7 @@ function NextTwoWeeks({ F, tabbar }) {
           <div className="ph"><h2>By supplier, next {n14} days</h2></div>
           <HBars fill items={supItems.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (supTotal ? (v / supTotal * 100).toFixed(0) : 0) + "%"} axis={kpeso} labelWidth={110} label="Expected use by supplier" />
         </div>
+        </div></details>
       </div>
     </>
   );
@@ -195,13 +198,13 @@ function ByIngredient({ F }) {
 }
 
 // The monthly forecast for the next 1 to 12 months: for budgeting and supplier planning. The weekly order uses the 14-day forecast.
-function YearAhead({ F, S, set, tabbar }) {
+function YearAhead({ F, S, set }) {
   const L = D.longRange;
   // the months the forecast is read over: two sliders choose the first and the last of the 12 forecast months
   const m0 = Math.max(0, Math.min(11, S.lr0 === undefined ? 0 : S.lr0)), m1 = Math.max(m0, Math.min(11, S.lr1 === undefined ? 11 : S.lr1));
   const nH = m1 + 1, cnt = m1 - m0 + 1;
   if (!L) {
-    return <><div className="pb-head">{tabbar}</div><div className="grid canvas"><div className="panel c12 empty">The 12-month forecast is not loaded. Run scripts/build_long_range.py and restart the server.</div></div></>;
+    return <><div className="grid canvas"><div className="panel c12 empty">The 12-month forecast is not loaded. Run scripts/build_long_range.py and restart the server.</div></div></>;
   }
   const ids = F.map((i) => i.id), single = F.length === 1;
   const band = F.length === LR_BAND.n;   // the range was measured for the 20 perishables together
@@ -264,7 +267,6 @@ function YearAhead({ F, S, set, tabbar }) {
           <Kpi label="Next 3 months" value={f(t3)} delta={<span className="t-flat">likely {yr(t3, "3")}</span>} info={`Range: the typical error three months ahead, ${pct(L.error_by_horizon_months["3"], 1)}.`} />
           <Kpi label="Next 12 months" value={f(t12)} delta={<span className="t-flat">likely {yr(t12, "12")}</span>} info={`Range: the typical error twelve months ahead, ${pct(L.error_by_horizon_months["12"], 1)}.`} />
         </Kpis>
-        {tabbar}
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
         <div className="panel c8">
@@ -446,6 +448,7 @@ function WeatherPanels({ S, set }) {
 
   return (
     <>
+      <div className="plan-status"><span>Quezon City weather and calendar are shown for context. The active forecast is built from the ingredient demand series.</span></div>
       <LiveWeatherPanel wx={wx} error={error} loading={loading} />
       <ImpactPanel from={S.wyear ? wa : undefined} to={S.wyear ? wb : undefined} />
       <div className="panel c4">

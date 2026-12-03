@@ -154,15 +154,16 @@ export function WastePage({ F }) {
         <WasteKpis F={F} />
       </div>
       {tab === "when" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}><WasteWhen F={F} /></div>}
-      {tab === "where" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+      {tab === "where" && <div className="grid forecast-detail">
         <div className="panel c7">
           <div className="ph"><h2>Where most of the waste comes from</h2></div>
           {ingTot.length ? <StackH items={topW.map(([name, , id]) => [name, id])} series={stackW} fmt={(v) => peso(v)} axis={(v) => "₱" + num(v)} label="Waste by ingredient and type" labelWidth={150} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No waste recorded in this period.</div>}
         </div>
         <div className="panel c5">
-          <div className="ph"><h2>Stock by days left, today</h2><Info t="Stock on hand by days left before expiry. Near-expiry alerts go to Telegram." /></div>
+          <div className="ph"><h2>Stock by days to expiry · {fd(LAST, true)}</h2><Info t="Stock on hand by days left before expiry. Near-expiry alerts go to Telegram." /></div>
           <HBars fill items={buckets.map((b, k) => [b.label, b.v, k, k === 0 ? "var(--bad)" : k === 1 ? "#F59E0B" : "var(--accent)"])} fmt={(v) => peso(v)} axis={(v) => (v >= 1000 ? "₱" + num(v / 1000) + "k" : "₱" + num(v))} label="Stock value by days left" labelWidth={110} />
         </div>
+        <details className="panel c12 workflow-detail"><summary>Waste trends and purchase share</summary><div className="grid">
         <div className="panel c7">
           <div className="ph"><h2>Spoilage and expiry</h2>{longW && <AggSeg S={S} set={set} />}<Info t="Spoilage: went bad before expiry. Expiry: kept past its shelf life." /></div>
           {rsnUsed.length ? (
@@ -176,6 +177,7 @@ export function WastePage({ F }) {
               onRow={(id) => set({ ing: +id, sel: +id })} />
           ) : <div className="empty">No waste recorded in this period.</div>}
         </div>
+        </div></details>
       </div>}
     </>
   );

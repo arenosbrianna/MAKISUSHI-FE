@@ -1,5 +1,5 @@
 // Sign-in page, taken from the React branch of MAKISUSHI-FE. The server checks the sign-in (auth.js, server/auth.js).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LoginArt } from "./LoginArt.jsx";
 import { checkLogin } from "./auth.js";
 import "./login.css";
@@ -13,6 +13,7 @@ export function LoginPage({ onSignIn }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState(null);
+  const passwordInput = useRef(null);
 
   useEffect(() => {
     const before = document.title;
@@ -29,6 +30,7 @@ export function LoginPage({ onSignIn }) {
     if (!r.ok) {
       setError(r.error);
       setPassword("");
+      passwordInput.current?.focus();
       return;
     }
     setError(null);
@@ -62,7 +64,7 @@ export function LoginPage({ onSignIn }) {
               <span className="lbl">Password</span>
               <span className="login-input-wrap">
                 <span className="login-icon"><Icon d="M5 11h14v10H5z" extra="M8 11V8a4 4 0 0 1 8 0v3" /></span>
-                <input className="login-input" type={show ? "text" : "password"} name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 48 }} />
+                <input className="login-input" type={show ? "text" : "password"} name="password" ref={passwordInput} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 48 }} />
                 <button type="button" className="login-eye" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-label={show ? "Hide password" : "Show password"}>
                   {show
                     ? <Icon d="M17.9 17.9A10.4 10.4 0 0 1 12 20C5 20 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A9.7 9.7 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M1 1l22 22" />
@@ -74,6 +76,7 @@ export function LoginPage({ onSignIn }) {
             <button className="login-submit" type="submit" disabled={busy || !username.trim() || !password}>
               Sign in <Icon d="M5 12h14M13 6l6 6-6 6" />
             </button>
+            <p className="login-support">For sign-in help, contact your Makisushi administrator.</p>
           </form>
         </div>
       </main>

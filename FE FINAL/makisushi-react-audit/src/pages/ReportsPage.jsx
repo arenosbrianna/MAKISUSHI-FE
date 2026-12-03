@@ -1,6 +1,6 @@
 // Reports: ready-made reports for the owner, the kitchen and the suppliers. Pick one on the left to see its numbers, its chart and its table,
 // and download it as a PDF (the chart and the whole table) or as a spreadsheet (CSV). Reports that cover a period follow the Period filter.
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { D, LAST, BYID, ING, win, fd, fdAsOf, fiso, series, wasteIn, purchaseValue, firstArrival, staffPerDay, isWalkin, fcRange } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, sum, packQty } from "../lib/format.js";
 import { Info } from "../components/ui.jsx";
@@ -9,56 +9,62 @@ import { HBars, ComboChart, Donut, rankWithShare } from "../components/Charts.js
 import { useApp } from "../AppContext.js";
 import { downloadCsv, copyText } from "../lib/actions.js";
 import { supplierMessages } from "../lib/messages.js";
-import { prepRows } from "./PrepPanel.jsx";
+import { dateLabel, planDates } from "../lib/operations.js";
+import { prepAction, prepRows } from "./PrepPanel.jsx";
 import { stockStatus, statusText, planAction } from "./InvPage.jsx";
 import { confidence } from "./PredPage.jsx";
 
 const stamp = () => new Date().toISOString().slice(0, 10);
 
 // the report as a printable page (the browser's print dialog offers Save as PDF): title, the numbers, the chart and the whole table
-function printReport(r, chartEl, dataDate, toast) {
+function printReport(r, chartEl, scope, toast) {
   const area = document.getElementById("printarea");
   if (!area) return;
   const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const [head, ...body] = r.rows;
-  area.innerHTML = `<h2>${esc(r.title)}</h2><p>Makisushi Japanese Restaurant · data as of ${esc(dataDate)}${r.period ? " · " + esc(r.period) : ""} · made ${esc(new Date().toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" }))}</p>`
+  area.innerHTML = `<h2>${esc(r.title)}</h2><p>Makisushi Japanese Restaurant · ${esc(scope)}</p>`
     + `<p><b>${r.facts.map(([l, v]) => esc(l) + ": " + esc(v)).join("  ·  ")}</b></p>`
     + `<h3>${esc(r.chartTitle)}</h3><div class="rep-chart">${chartEl && chartEl.lastElementChild ? chartEl.lastElementChild.outerHTML : ""}</div>`
     + (r.messages && r.messages.length ? `<h3>Messages for the suppliers</h3>${r.messages.map((m) => `<pre>${esc(m.text)}</pre>`).join("")}` : "")
     + `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${body.map((x) => `<tr>${x.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   document.body.classList.add("printmode");
-  try { window.print(); } catch (e) { toast("Printing is not available here."); }
-  setTimeout(() => document.body.classList.remove("printmode"), 600);
+  const done = () => {
+    document.body.classList.remove("printmode");
+    window.removeEventListener("afterprint", done);
+  };
+  window.addEventListener("afterprint", done, { once: true });
+  try { window.print(); } catch (e) { done(); toast("Printing is not available here."); }
 }
 
 function buildReports(F, S) {
   const w = win(S), ids = F.map((i) => i.id), set_ = new Set(ids), period = `${fd(w.a, true)} to ${fd(w.b, true)}`;
-  const out = [];
+  const out = [], dates = planDates();
 
   // 1. purchase orders
   {
     const lines = D.plan.filter((p) => set_.has(p.ing) && p.qty > 0).sort((a, b) => (BYID[a.ing].supname < BYID[b.ing].supname ? -1 : BYID[a.ing].supname > BYID[b.ing].supname ? 1 : a.week - b.week));
     const rows = [["Week", "Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Cost (PHP)", "Delivery", "How"],
-      ...lines.map((p) => { const i = BYID[p.ing], a = firstArrival(p.ing, p.week); return [p.week, i.supname, isWalkin(i) ? "walk-in grocery" : i.contact, i.name, p.packs, packQty(i.pack, i.uom), Math.round(p.qty), i.uom, Math.round(p.cost), a ? fiso(a) + " " + a.slice(0, 4) : "", isWalkin(i) ? "buy in store" : "order from supplier"]; })];
+      ...lines.map((p) => { const i = BYID[p.ing], a = firstArrival(p.ing, p.week); return [p.week, i.supname, isWalkin(i) ? "walk-in grocery" : i.contact, i.name, p.packs, packQty(i.pack, i.uom), Math.round(p.qty), i.uom, p.cost, a || "", p.rule === "daily market buy" ? "Daily market buy" : isWalkin(i) ? "Walk-in" : "Supplier order"]; })];
     const by = {};
     lines.forEach((p) => { by[p.ing] = (by[p.ing] || 0) + p.cost; });
     const items = Object.entries(by).map(([id, v]) => [BYID[id].name, v, +id]).sort((a, b) => b[1] - a[1]).slice(0, 12);
-    out.push({ id: "orders", title: "Purchasing plan", desc: "The next 14 days of orders by supplier, in whole packs, with cost and delivery date, and the message for each supplier.", rows, file: "purchasing_plan", messages: supplierMessages(F, 1),
-      facts: [["Orders", num(lines.length)], ["Cost", peso(sum(lines.map((p) => p.cost)))], ["Suppliers", num(new Set(lines.map((p) => BYID[p.ing].sup)).size)]],
-      chartTitle: "Purchase value by ingredient, next 14 days",
+    out.push({ id: "orders", title: "Purchasing plan", desc: "Orders by supplier, with quantities, pack sizes, cost and estimated delivery.", rows, file: "purchasing_plan", plan: true, messages: dates.historical ? [] : supplierMessages(F, 1),
+      facts: [["Orders", num(lines.length)], ["Cost", peso(sum(lines.map((p) => p.cost)), 2)], ["Suppliers", num(new Set(lines.map((p) => BYID[p.ing].sup)).size)]],
+      chartTitle: "Purchase value by ingredient",
       chart: <HBars fill items={items} fmt={peso} axis={kpeso} label="Purchase value by ingredient" labelWidth={170} /> });
   }
   // 2. daily prep
   {
     const pr = prepRows(F);
-    const rows = [["Ingredient", "Storage", "Needed", "For dishes", "For staff meals", "On hand", "Unit", "Buy packs", "Buy quantity", "Cost (PHP)", "Supplier"],
-      ...pr.map((r) => [r.i.name, r.i.store, Math.round(r.total), Math.round(r.dishNeed), Math.round(r.staff), Math.round(r.on), r.i.uom, r.packs, Math.round(r.buyQty), Math.round(r.buyCost), r.i.supname])];
+    const historical = dates.historical || D.fdates[0] < dates.todayISO;
+    const rows = [["Ingredient", "Storage", "Need date", "Forecast need", "For dishes", "For staff meals", "Snapshot stock", "Usable stock", "Unit", "Action", "Top-up packs", "Top-up quantity", "Cost (PHP)", "Supplier"],
+      ...pr.map((r) => [r.i.name, r.i.store, D.fdates[0], Math.round(r.total), Math.round(r.dishNeed), Math.round(r.staff), Math.round(r.on), Math.round(r.usable), r.i.uom, prepAction(r, historical), r.packs, r.buyQty, +r.buyCost.toFixed(2), r.i.supname])];
     const top = pr.slice().sort((a, b) => b.total * b.i.cost - a.total * a.i.cost).slice(0, 10);
-    out.push({ id: "prep", title: "Daily prep list", desc: "What to thaw, prepare or buy for tomorrow: dishes plus staff meals, in whole packs.", rows, file: "daily_prep",
-      facts: [["To buy", num(pr.filter((r) => r.short || r.fresh).length)], ["To thaw or prepare", num(pr.filter((r) => !r.short && !r.fresh).length)], ["Buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
-      chartTitle: "Needed tomorrow (bars) and on hand (tick), in pesos",
-      chart: <HBars fill items={top.map((r) => [r.i.name, r.total * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Needed tomorrow" labelWidth={170}
-        marks={[{ vals: top.map((r) => Math.min(r.on * r.i.cost, Math.max(...top.map((x) => x.total * x.i.cost)) * 1.2)), color: "var(--bad)", name: "On hand" }]} /> });
+    out.push({ id: "prep", title: "Daily prep list", desc: "Dated forecast need and usable stock, including planned arrivals and batch expiry.", rows, file: "daily_prep", plan: true, window: dateLabel(D.fdates[0]),
+      facts: [["To buy", num(pr.filter((r) => r.short).length)], ["To thaw or prepare", num(pr.filter((r) => !r.short).length)], ["Buy cost", peso(sum(pr.map((r) => r.buyCost)))]],
+      chartTitle: "Forecast need (bars) and usable stock (tick), valued in pesos",
+      chart: <HBars fill items={top.map((r) => [r.i.name, r.total * r.i.cost, r.i.id])} fmt={peso} axis={kpeso} label="Forecast need" labelWidth={170}
+        marks={[{ vals: top.map((r) => Math.min(r.usable * r.i.cost, Math.max(...top.map((x) => x.total * x.i.cost)) * 1.2)), color: "var(--bad)", name: "Usable stock" }]} /> });
   }
   // 3. waste and expiry
   {
@@ -79,10 +85,10 @@ function buildReports(F, S) {
   // 4. stock status
   {
     const st = F.map((i) => ({ i, st: stockStatus(i) }));
-    const rows = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Lasts about (days)", "Order when below", "Target stock", "Status", "This week's plan"],
+    const rows = [["Ingredient", "On hand", "Unit", "Value (PHP)", "Lasts about (days)", "Order when below", "Target stock", "Status", "Plan week 1"],
       ...st.map(({ i, st: s }) => [i.name, Math.round(s.close), i.uom, Math.round(s.close * i.cost), s.d >= 99 ? "" : Math.round(s.d), Math.round(s.below), Math.round(s.par), statusText(s), planAction(i)])];
     const least = st.slice().sort((a, b) => a.st.d - b.st.d).slice(0, 12);
-    out.push({ id: "stock", title: "Stock status", desc: "Every ingredient: stock on hand, how long it lasts, order level, target and status.", rows, file: "stock_status",
+    out.push({ id: "stock", title: "Stock status", desc: "Every ingredient: stock on hand, how long it lasts, order level, target and status.", rows, file: "stock_status", plan: true, window: dateLabel(D.meta.asof),
       facts: [["Flagged", num(st.filter(({ st: s }) => s.r !== "good" || s.over).length)], ["Stock value", peso(sum(st.map(({ i, st: s }) => s.close * i.cost)))], ["Ingredients", num(st.length)]],
       chartTitle: "Days of stock on hand, least first",
       chart: <HBars fill items={least.map(({ i, st: s }) => [i.name, Math.min(s.d, 30), i.id])} fmt={(v) => (v >= 30 ? "30+ days" : (Math.round(v * 10) / 10) + " days")} axis={(v) => num(v) + " d"} label="Days of stock" labelWidth={170} /> });
@@ -110,7 +116,7 @@ function buildReports(F, S) {
       ...F.map((i) => { const f = D.fcRaw[i.id], t = sum(f.y.slice(0, n14)), g = fcRange([i.id], 14); return [i.name, i.uom, Math.round(sum(f.y.slice(0, 7))), Math.round(t), g ? Math.round(t * g.lo) : "", g ? Math.round(t * g.hi) : "", confidence(i.id).label]; })];
     const day = (key, k) => sum(F.map((i) => D.fcRaw[i.id][key][k] * i.cost));
     const x = D.fdates.slice(0, n14).map(fiso);
-    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected use of each ingredient, the likely range and how far to trust it.", rows, file: "forecast_14_days",
+    out.push({ id: "forecast", title: "Forecast, next 14 days", desc: "Expected use of each ingredient, the likely range and how far to trust it.", rows, file: "forecast_14_days", plan: true, window: `${dateLabel(D.fdates[0])} to ${dateLabel(D.fdates[n14 - 1])}`,
       facts: (() => { const ids = F.map((i) => i.id), t7 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, 7)) * i.cost)), t14 = sum(F.map((i) => sum(D.fcRaw[i.id].y.slice(0, n14)) * i.cost)), g7 = fcRange(ids, 7), g14 = fcRange(ids, 14), rr = (v, g) => (g ? " (likely " + peso(Math.round(v * g.lo / 100) * 100) + "–" + peso(Math.round(v * g.hi / 100) * 100) + ")" : "");
         return [["Next 7 days", peso(t7) + rr(t7, g7)], ["Next 14 days", peso(t14) + rr(t14, g14)], ["Window", `${fiso(D.fdates[0])} to ${fiso(D.fdates[n14 - 1])}`]]; })(),
       chartTitle: "Expected use per day, in pesos, with the range it fell in on 8 of 10 days over the past year",
@@ -153,16 +159,23 @@ function buildReports(F, S) {
 export function ReportsPage({ F }) {
   const { S, set, toast } = useApp();
   const chartRef = useRef(null);
+  const [full, setFull] = useState(false);
   const reports = buildReports(F, S);
   const r = reports.find((x) => x.id === S.report) || reports[0];
-  const asof = fdAsOf(LAST);
+  const asof = fdAsOf(LAST), dates = planDates();
+  const category = r.period ? "Historical records" : r.plan ? (dates.historical || (r.id === "prep" && D.fdates[0] < dates.todayISO) ? "Historical plan" : "Plan and snapshot") : "Reference";
+  const scope = `${category} · ${r.plan ? dates.scope : `Data as of ${asof}`} · ${r.period || r.window || (r.plan ? "Supplier orders" : "Supplier catalogue")} · All ${r.id === "sales" ? "menu categories and channels" : "ingredients"} · ${r.rows.length - 1} rows`;
+  const csv = [
+    [...r.rows[0], "Report scope"],
+    ...r.rows.slice(1).map((row) => [...row, scope]),
+  ];
   return (
     <div className="grid canvas" style={{ gridTemplateRows: "auto minmax(0, 1.25fr) minmax(0, 1fr)" }}>
       <div className="panel c3 r3 replist">
         <div className="ph"><h2>Reports</h2></div>
         {reports.map((x) => (
-          <button key={x.id} type="button" className="rep-item" aria-pressed={x.id === r.id} onClick={() => set({ report: x.id })}>
-            <Icon name="reports" size={18} /><span><b>{x.title}</b><small>{x.period ? "Period filter" : "Today"} · {num(x.rows.length - 1)} rows</small></span>
+          <button key={x.id} type="button" className="rep-item" aria-pressed={x.id === r.id} onClick={() => { setFull(false); set({ report: x.id }); }}>
+            <Icon name="reports" size={18} /><span><b>{x.title}</b><small>{x.period ? "Historical records" : x.plan ? (dates.historical ? "Historical plan" : "Plan / snapshot") : "Reference"} · {num(x.rows.length - 1)} rows</small></span>
           </button>
         ))}
       </div>
@@ -170,12 +183,12 @@ export function ReportsPage({ F }) {
         <div className="ph">
           <h2>{r.title}</h2>{r.period && <Info t={"Covers " + r.period + "."} />}
           <div className="rep-actions noprint">
-            <button className="btn pri" type="button" onClick={() => printReport(r, chartRef.current, asof, toast)}>Download PDF</button>
+            <button className="btn pri" type="button" onClick={() => printReport(r, chartRef.current, scope, toast)}>Print / Save as PDF</button>
             {r.messages && r.messages.length ? <button className="btn" type="button" onClick={() => copyText(r.messages.map((m) => m.text).join("\n\n"), false, toast)}>Copy supplier messages</button> : null}
-            <button className="btn" type="button" onClick={() => downloadCsv(`makisushi_${r.file}_${stamp()}.csv`, r.rows, toast)}>Download CSV</button>
+            <button className="btn" type="button" onClick={() => downloadCsv(`makisushi_${r.file}_${stamp()}.csv`, csv, toast)}>Download CSV</button>
           </div>
         </div>
-        <p className="rep-d">{r.desc} <span className="chip flat" data-t={"Data as of " + asof + (r.period ? ", " + r.period : "")}>Made {new Date().toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</span></p>
+        <p className="rep-d">{r.desc}</p><p className="rep-d"><strong>{scope}</strong></p>
         <dl className="rep-f">{r.facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>
       </div>
       <div className="panel c9" ref={chartRef}>
@@ -183,11 +196,11 @@ export function ReportsPage({ F }) {
         {r.chart}
       </div>
       <div className="panel c9">
-        <div className="ph"><h2>The report</h2><span className="note-inline">first {Math.min(10, r.rows.length - 1)} of {num(r.rows.length - 1)} rows · all in the download</span></div>
+        <div className="ph"><h2>The report</h2><span className="note-inline">{full ? r.rows.length - 1 : Math.min(10, r.rows.length - 1)} of {num(r.rows.length - 1)} rows · all in exports</span>{r.rows.length > 11 && <button className="linkbtn" onClick={() => setFull(!full)}>{full ? "Show preview" : "Show all rows"}</button>}</div>
         <div className="tablewrap">
           <table>
             <thead><tr>{r.rows[0].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-            <tbody>{r.rows.slice(1, 11).map((row, k) => <tr key={k}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+            <tbody>{r.rows.slice(1, full ? undefined : 11).map((row, k) => <tr key={k}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
           </table>
         </div>
       </div>

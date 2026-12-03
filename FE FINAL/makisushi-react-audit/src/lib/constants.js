@@ -3,26 +3,29 @@ import { N } from "./model.js";
 
 // The seven views of the DSS: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
-export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports" };
-// ordered by the decision flow: act first, then what to watch, then what happened
-export const PAGES = [
-  ["today", "Overview", "What to do"],
-  ["buy", "Purchasing plan", "What to do"],
-  ["track", "Recommendation tracking", "What to do"],
-  ["waste", "Waste", "What to watch"],
-  ["inv", "Stock risk", "What to watch"],
-  ["pred", "Forecast", "What to watch"],
-  ["sales", "Sales & ingredient use", "What happened"],
-  ["reports", "Reports", "Reports"],
+export const DESTINATIONS = [
+  ["Today", "today", [["today", null, "Today"]]],
+  ["Purchasing", "buy", [
+    ["buy", "next", "Next order"], ["buy", "prep", "Daily prep"], ["buy", "plan", "14-day plan"],
+    ["track", "w1", "Tracking"], ["buy", "level", "Policy comparison"],
+  ]],
+  ["Monitor", "inv", [
+    ["inv", "monitor", "Exceptions"], ["inv", "risk", "Running out"], ["inv", "status", "Stock detail"],
+    ["inv", "outs", "Stockouts"], ["waste", "where", "Waste"], ["waste", "when", "Waste log"], ["pred", "forecast", "14-day forecast"], ["pred", "byIng", "By ingredient"],
+  ]],
+  ["Analysis", "sales", [
+    ["sales", "overview", "Sales"], ["sales", "time", "Ingredient use"], ["sales", "products", "Top dishes"],
+    ["sales", "what", "Most used"], ["pred", "year", "Planning outlook"], ["pred", "weather", "Weather and calendar"], ["reports", null, "Reports"],
+  ]],
 ];
-// the sub-pages of a page, shown under it in the side navigation: [state key, default, [value, label] ...]
+export const PAGES = [...new Set(DESTINATIONS.flatMap(([, , links]) => links.map(([page]) => page)))];
 export const SUBTABS = {
-  buy: { key: "btab", def: "plan", list: [["plan", "Plan"], ["prep", "Daily prep"], ["level", "What-if"]] },
-  pred: { key: "ptab", def: "forecast", list: [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]] },
-  waste: { key: "wtab", def: "where", list: [["where", "Where it comes from"], ["when", "When it was wasted"]] },
-  inv: { key: "itab", def: "status", list: [["status", "Status"], ["risk", "Running out"], ["outs", "Stockouts"]] },
+  buy: { key: "btab", def: "next", list: [["next", "Next order"], ["plan", "14-day plan"], ["prep", "Daily prep"], ["level", "Policy comparison"]] },
+  pred: { key: "ptab", def: "forecast", list: [["forecast", "14-day forecast"], ["byIng", "By ingredient"], ["year", "Planning outlook"], ["weather", "Weather and calendar"]] },
+  waste: { key: "wtab", def: "where", list: [["where", "Waste"], ["when", "Waste log"]] },
+  inv: { key: "itab", def: "monitor", list: [["monitor", "Exceptions"], ["status", "Stock detail"], ["risk", "Running out"], ["outs", "Stockouts"]] },
   sales: { key: "stab", def: "overview", list: [["overview", "Sales"], ["products", "Top dishes"], ["time", "Ingredient use"], ["what", "Most used"]] },
-  track: { key: "ttab", def: "w1", list: [["w1", "This week"], ["w2", "Next week"], ["hist", "History"]] },
+  track: { key: "ttab", def: "w1", list: [["w1", "Plan week 1"], ["w2", "Plan week 2"], ["hist", "History"]] },
 };
 // the sub-page that is open on a page (an unknown or old value means the first one)
 export function tabOf(page, S) {
@@ -31,7 +34,7 @@ export function tabOf(page, S) {
   const v = page === "buy" && S.btab === "orders" ? "plan" : S[sub.key];
   return sub.list.some((t) => t[0] === v) ? v : sub.def;
 }
-export const NAV_GROUPS = ["What to do", "What to watch", "What happened", "Reports"];
+
 
 // The three owner priorities, each at the Base budget of ₱87,000 a month, replayed on the past year.
 export const PRIORITIES = [
@@ -50,7 +53,7 @@ export function rangeChoices() {
 export const SHORT_RANGE = { 28: "4 weeks", 90: "3 months", 180: "6 months", 365: "12 months" };
 
 export const HEADS = {
-  today: ["Overview", "What to do", "How the kitchen is doing: sales, spend, waste and what needs attention.", "Overview"],
+  today: ["Today", "What to do", "How the kitchen is doing: sales, spend, waste and what needs attention.", "Overview"],
   buy: ["Purchasing plan", "What to do", "What to order, from whom, how much and when.", "Purchasing recommendations"],
   track: ["Recommendation tracking", "What to do", "Did we follow the plan, and what happened?", "Recommendation tracking and decision history"],
   pred: ["Forecast", "What to watch", "How much of each ingredient will be used: the next two weeks, and up to one year ahead.", "Demand forecast"],

@@ -1,17 +1,18 @@
 // App shell: loads the data from /api/dashboard, holds the page state, and lays out the screen like a
 // Power BI report: a top bar, a row of slicers across the top of the page, and the pages in a navigation sidebar on the left.
-import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AppCtx } from "./AppContext.js";
-import { initModel, selectPlan, LAST, D0, fd, fdAsOf, filtered, win, MONTHS, D } from "./lib/model.js";
-import { NAVN, PAGES, NAV_GROUPS, HEADS, SHORT_RANGE, SUBTABS, tabOf } from "./lib/constants.js";
+import { initModel, selectPlan, LAST, fd, fdAsOf, filtered, win, MONTHS, D } from "./lib/model.js";
+import { PAGES, DESTINATIONS, HEADS, SHORT_RANGE, SUBTABS, tabOf } from "./lib/constants.js";
 
 // the period the page's numbers cover, printed beside the page title
-const PERIOD_PAGES = new Set(["today", "inv", "waste", "sales", "reports"]);
+const PERIOD_PAGES = new Set(["inv", "waste", "sales"]);
 function periodText(S) {
   const w = win(S);
   const name = S.year ? (S.month === "" ? String(S.year) : `${MONTHS[+S.month]} ${S.year}`) : SHORT_RANGE[S.range] ? `Last ${SHORT_RANGE[S.range]}` : "All data";
   return `${name} · ${fd(w.a, true)} to ${fd(w.b, true)}`;
 }
+import { planDates } from "./lib/operations.js";
 import { downloadCsv } from "./lib/actions.js";
 import { TipLayer } from "./components/ui.jsx";
 import { Controls, filtersFor } from "./components/Controls.jsx";
@@ -43,7 +44,7 @@ function LoadingNote() {
 const initialPage = () => {
   try {
     const h = window.location.hash.slice(1);
-    if (PAGES.some((p) => p[0] === h)) return h;
+    if (PAGES.includes(h)) return h;
   } catch (e) { /* no hash */ }
   return "today";
 };
@@ -53,7 +54,7 @@ const initialState = () => ({
   showHelp: false, allrows: false, invAll: false, heat: "all", ptab: "forecast", lr: 12, planRun: null,
   wi: 1, week: 0, grain: "", range: 90, cat: "", chan: "", mixBy: "cat", agg: "year", ing: 0, sup: 0,
   store: "", scen: "Base", sel: 0,
-  stab: "overview", ttab: "w1", itab: "status", wtab: "where", btab: "orders",
+  stab: "overview", ttab: "w1", itab: "monitor", wtab: "where", btab: "next",
   page: initialPage(),
 });
 
@@ -103,16 +104,20 @@ export default function App() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastMsg(null), 2400);
   }, []);
-  const goto = useCallback((page) => {
-    set({ page, cat: "", chan: "" });
+  const goto = useCallback((page, patch = {}) => {
+    setS((s) => ({
+      ...s,
+      ...(s.page !== page ? { cat: "", chan: "", ing: 0, sup: 0, store: "", sel: 0, wi: 1 } : {}),
+      ...patch,
+      page,
+    }));
     try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
-  }, [set]);
-
-  const openTab = useCallback((page, key, value) => {
-    set({ page, [key]: value, cat: "", chan: "" });
-    try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
-  }, [set]);
+  }, []);
+  const openLink = ([page, tab]) => {
+    const key = SUBTABS[page]?.key;
+    goto(page, { ...(key ? { [key]: tab } : {}), ...(page === "buy" && tab === "plan" ? { week: 0, sup: 0, store: "" } : {}) });
+  };
 
   // sign out: forget the sign-in and show the login page; the next sign-in loads the data again
   const signOut = useCallback(() => {
@@ -147,10 +152,15 @@ export default function App() {
   }
 
   selectPlan(S.planRun || D.defaultRun);
-  const F = filtered(S);
-  // how old the data is: the pill turns amber after 2 days
-  const ageDays = Math.floor((Date.now() - (D0 + LAST * 864e5)) / 864e5);
-  const stale = ageDays > 2;
+  const filters = filtersFor(S);
+  const F = filtered({ ing: filters.ingredient ? S.ing : 0, sup: filters.supplier ? S.sup : 0, store: filters.storage ? S.store : "" });
+  const dates = planDates();
+  const stale = dates.snapshotStale;
+  const activeTab = tabOf(S.page, S);
+  const destination = DESTINATIONS.find(([, , links]) => links.some(([page, tab]) => S.page === page && (S.page !== "pred" || activeTab === tab)));
+  const links = destination[2];
+  const showPlanStatus = ["buy", "track", "inv", "pred"].includes(S.page);
+  const showPeriod = PERIOD_PAGES.has(S.page) && filters.period;
   const dataPill = `Data as of ${fdAsOf(LAST)}`;
   const UPLOAD_FORM = "https://proficient-mouse.pikapod.net/form/makisushi-upload-7h3k9q";
   const h = HEADS[S.page];
@@ -188,41 +198,32 @@ export default function App() {
         <div className="pbi-body">
           <nav className="pbi-nav noprint" aria-label="Pages">
             <div className="nav-top">
-              {NAV_GROUPS.map((g) => (
-                <div className="nav-group" key={g}>
-                  {g === "Reports" ? <div className="nav-sep" /> : <div className="nav-h">{g}</div>}
-                  {PAGES.filter((p) => p[2] === g).map((p) => {
-                    const sub = SUBTABS[p[0]], cur = p[0] === S.page, curTab = tabOf(p[0], S);
-                    return (
-                      <div key={p[0]} className={"nav-entry" + (cur ? " cur" : "")}>
-                        <button className="nav-item" title={p[1]} aria-current={cur ? "page" : undefined} onClick={() => goto(p[0])}>
-                          <Icon name={p[0]} /><span>{NAVN[p[0]]}</span>{sub ? <i className="nav-caret" aria-hidden="true" /> : null}
-                        </button>
-                        {sub && (
-                          <div className="nav-sub">
-                            {sub.list.map(([v, l]) => (
-                              <button key={v} className="nav-subitem" aria-current={cur && curTab === v ? "true" : undefined} onClick={() => openTab(p[0], sub.key, v)}>{l}</button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+              {DESTINATIONS.map(([name, icon, routes]) => (
+                <button key={name} className="nav-item" aria-current={name === destination[0] ? "page" : undefined}
+                  onClick={() => openLink(routes[0])}>
+                  <Icon name={icon} /><span>{name}</span>
+                </button>
               ))}
             </div>
             <div className="nav-acct"><AccountMenu user="Admin" onSignOut={signOut} /></div>
           </nav>
           <div className="pbi-main">
-          {SUBTABS[S.page] && <div className="phone-subnav noprint" aria-label="Sub-pages">{SUBTABS[S.page].list.map(([v, l]) => <button key={v} aria-current={tabOf(S.page, S) === v ? "true" : undefined} onClick={() => openTab(S.page, SUBTABS[S.page].key, v)}>{l}</button>)}</div>}
-          {Object.values(filtersFor(S)).some(Boolean) && <div className="pbi-slicers noprint" id="filters" aria-label="Filters"><Controls F={F} /></div>}
+          {links.length > 1 && <nav className="section-tabs noprint" aria-label={destination[0] + " views"}>
+            {links.map(([page, tab, label]) => <button key={page + tab}
+              aria-current={S.page === page && (!tab || page === "track" || tabOf(page, S) === tab) ? "true" : undefined}
+              onClick={() => openLink([page, tab])}>{label}</button>)}
+          </nav>}
+          {Object.values(filters).some(Boolean) && <div className="pbi-slicers noprint" id="filters" aria-label="Filters"><Controls /></div>}
           <main className="pbi-page" id="main">
             <div className="pagehead">
               <h1>{h[0]}</h1>
-              {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
-              {PERIOD_PAGES.has(S.page) && <span className="pagewin">{periodText(S)}</span>}
+              {showPeriod && <span className="pagewin">{periodText(S)}</span>}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
+            {showPlanStatus && <div className={"plan-status" + (dates.historical ? " historical" : "")}>
+              <strong>{dates.label}</strong><span>{dates.scope}</span>
+              {dates.historical && <span>Verify stock on hand and load an up-to-date plan before placing orders or preparing food.</span>}
+            </div>}
             {body}
           </main>
           </div>
