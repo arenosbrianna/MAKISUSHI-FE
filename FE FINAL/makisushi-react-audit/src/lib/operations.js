@@ -18,7 +18,8 @@ export function planDates(now = new Date()) {
   return {
     todayISO, snapshotStale, historical, start, end, version,
     label: historical ? "Historical plan" : "Inventory and purchasing plan",
-    scope: `Inventory ${dateLabel(snapshot)} · Plan ${version} · Generated ${generated} · ${dateLabel(start)} to ${dateLabel(end)}`,
+    scope: `Inventory data from ${dateLabel(snapshot)} · Plan covers ${dateLabel(start)} to ${dateLabel(end)}`,
+    generated,
   };
 }
 

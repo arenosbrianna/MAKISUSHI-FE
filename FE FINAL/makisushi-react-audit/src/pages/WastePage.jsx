@@ -1,6 +1,6 @@
 // Expiry and waste: how much stock expires in the coming days and where waste comes from. Alerts for batches close to
 // expiry (and the dishes to push) are sent through Telegram, not shown here. Where waste comes from (spoilage and expiry are kept apart, never added together).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { D, LAST, BYID, MON, dateOf, dtxt, fd, win, wasteIn, batchesAt, weeksFrom, bucketsFor, purchaseValue } from "../lib/model.js";
 import { peso, num, pct, sum, qty } from "../lib/format.js";
 import { tabOf } from "../lib/constants.js";
@@ -36,44 +36,10 @@ export function wasteBuckets(a, b, per = "quarter") {
   return { keys, of: (i) => idx[kf(i)] };
 }
 
-// the value of stock on hand today, by days left before it expires
-function expiryBuckets(set_) {
-  const bk = [["3 days or less", 0, 3], ["4 to 7 days", 4, 7], ["8 to 30 days", 8, 30], ["31 to 90 days", 31, 90], ["More than 90 days", 91, 1e9]];
-  return bk.map(([label, lo, hi]) => {
-    const rows = batchesAt(LAST).filter((b) => set_.has(b[1]) && b[2] > 0 && b[4] - LAST >= lo && b[4] - LAST <= hi);
-    return { label, v: sum(rows.map((b) => b[2] * BYID[b[1]].cost)), n: rows.length };
-  });
-}
-
-// Waste's own headline numbers
-function WasteKpis({ F }) {
-  const { S } = useApp();
-  const w = win(S), ids = F.map((i) => i.id), set_ = new Set(ids), hasPrev = w.pb >= 0 && w.pa <= w.pb;
-  const wv = sum(wasteIn(set_, w.a, w.b).map((x) => x[2])), pu = purchaseValue(ids, w.a, w.b);
-  const wvP = hasPrev ? sum(wasteIn(set_, w.pa, w.pb).map((x) => x[2])) : null, puP = hasPrev ? purchaseValue(ids, w.pa, w.pb) : 0;
-  const sh = pu ? wv / pu : 0, shP = hasPrev && puP ? wvP / puP : null;
-  const wks = weeksFrom(Math.max(0, LAST - 12 * 7 + 1), LAST);
-  const reasonSum = (re) => sum(wasteIn(set_, w.a, w.b).filter((x) => D.reasons[x[4]] && re.test(D.reasons[x[4]])).map((x) => x[2]));
-  const exp = reasonSum(/expir/i), spo = wv - exp;
-  const byIng = {};
-  wasteIn(set_, w.a, w.b).forEach((x) => { byIng[x[1]] = (byIng[x[1]] || 0) + x[2]; });
-  const top = Object.entries(byIng).sort((a, b) => b[1] - a[1])[0];
-  return (
-    <Kpis>
-      <Kpi act={{ page: "waste", tab: "when", hint: "By date" }} label="Spoilage · Expiry" value={peso(spo) + " · " + peso(exp)} info="Spoilage: went bad before expiry. Expiry: kept past its shelf life." />
-      <Kpi label="Waste" value={peso(wv)} delta={deltaEl(wv, wvP, (v) => peso(v), true)} spark={wks.map((x) => sum(wasteIn(set_, x.a, x.b).map((z) => z[2])))} sparkColor="var(--warn)"
-        />
-      <Kpi label="Share of purchases" value={pct(sh, 1)} delta={deltaEl(sh, shP, (v) => (v * 100).toFixed(1), true, " points")}
-        info="Waste as a share of what was bought in the period." />
-      <Kpi act={{ page: "waste", tab: "when", patch: top ? { ing: +top[0], sel: +top[0] } : {}, hint: "Its records" }} label="Biggest loss" value={top ? BYID[top[0]].name : "–"} delta={<span className="t-flat">{top ? `${peso(top[1])} · ${pct(wv ? top[1] / wv : 0, 0)} of the waste` : "no waste recorded"}</span>}
-        />
-    </Kpis>
-  );
-}
-
 // When each piece of waste happened: one line per record of the waste log, newest first, for the period and ingredients chosen above
 function WasteWhen({ F }) {
   const { S, set } = useApp();
+  const [page, setPage] = useState(1);
   const [kind, setKind] = useState("all");   // all records, only spoiled, or only expired
   const w = win(S), set_ = new Set(F.map((i) => i.id));
   const inPeriod = wasteIn(set_, w.a, w.b);
@@ -82,12 +48,14 @@ function WasteWhen({ F }) {
   // the total is added in the records' own order, as the cards above add it, so the two always show the same peso
   const Wk = inPeriod.filter((x) => kind === "all" || (kind === "expired" ? isExp(x) : !isExp(x)));
   const W = Wk.slice().sort((a, b) => b[0] - a[0] || b[2] - a[2]);
-  const reasonName = (x) => { const r = D.reasons[x[4]] || ""; return /expir/i.test(r) ? "Expired" : /spoil/i.test(r) ? "Spoiled" : r[0].toUpperCase() + r.slice(1).replace(/_/g, " "); };
+  const reasonName = (x) => { const r = D.reasons[x[4]] || ""; return /expir/i.test(r) ? "Expiry" : /spoil/i.test(r) ? "Spoilage" : r ? r.replace(/_/g, " ") : "Unspecified"; };
   const total = sum(Wk.map((x) => x[2]));
+  useEffect(() => { setPage(1); }, [kind, w.a, w.b, S.ing, S.store, S.sup]);
+  const pages = Math.max(1, Math.ceil(W.length / 25)), active = Math.min(page, pages);
   return (
     <div className="panel c12">
       <div className="ph">
-        <h2>When it was wasted</h2>
+        <h2>Recorded waste</h2>
         <Info t="The waste log, newest first. Expired: kept past its shelf life. Spoiled: went bad before then." />
         <div className="seg noprint" id="wasteseg" role="group" aria-label="Type of waste" style={{ marginLeft: "auto" }}>
           <button aria-pressed={kind === "all"} onClick={() => setKind("all")}>All · {num(inPeriod.length)}</button>
@@ -100,11 +68,11 @@ function WasteWhen({ F }) {
         <table>
           <thead><tr><th>Day it became waste</th><th>Ingredient</th><th>What happened</th><th className="n">Quantity</th><th className="n">Value</th></tr></thead>
           <tbody>
-            {W.length ? W.slice(0, 300).map((x, k) => {
+            {W.length ? W.slice((active - 1) * 25, active * 25).map((x, k) => {
               const i = BYID[x[1]];
               return (
                 <tr key={k} onClick={() => set({ ing: x[1], sel: x[1] })} style={{ cursor: "pointer" }}>
-                  <td>{dtxt(x[0])}{dateOf(x[0]).getUTCFullYear() !== dateOf(LAST).getUTCFullYear() ? " " + dateOf(x[0]).getUTCFullYear() : ""}</td>
+                  <td>{fd(x[0], true)}</td>
                   <td>{i.name}</td>
                   <td>{reasonName(x)}</td>
                   <td className="n">{qty(x[3], i.uom)}</td>
@@ -115,7 +83,11 @@ function WasteWhen({ F }) {
           </tbody>
         </table>
       </div>
-      {W.length > 300 && <div className="t-flat" style={{ padding: "8px 12px" }}>Showing the latest 300 of {num(W.length)} records; narrow the period to see the rest.</div>}
+      {pages > 1 && <nav className="workflow-field" aria-label="Waste log pages">
+        <button className="btn" disabled={active === 1} onClick={() => setPage(active - 1)}>Previous</button>
+        <span>Page {active} of {pages}</span>
+        <button className="btn" disabled={active === pages} onClick={() => setPage(active + 1)}>Next</button>
+      </nav>}
     </div>
   );
 }
@@ -134,11 +106,9 @@ export function WastePage({ F }) {
     .filter((r) => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 10);
 
   const isExpiry = (x) => D.reasons[x[4]] && /expir/i.test(D.reasons[x[4]]);
-  const topW = ingTot.slice(0, 10), expBy = {};
+  const topW = ingTot.slice(0, 5), expBy = {};
   W.filter(isExpiry).forEach((x) => { expBy[x[1]] = (expBy[x[1]] || 0) + x[2]; });
   const stackW = [{ name: "Spoilage", color: "#E0662F", vals: topW.map(([, v, id]) => v - (expBy[id] || 0)) }, { name: "Expiry", color: "#2199AD", vals: topW.map(([, , id]) => expBy[id] || 0) }];
-  const buckets = expiryBuckets(set_);
-  const bucketTotal = sum(buckets.map((b) => b.v));
 
   // spoilage (went bad before its expiry date) and expiry (kept past its shelf life), kept apart
   const reasonCol = ["#E0662F", "#2199AD", "#94A3B8", "#10B981", "#A78BFA"];
@@ -150,19 +120,14 @@ export function WastePage({ F }) {
 
   return (
     <>
-      <div className="pb-head">
-        <WasteKpis F={F} />
-      </div>
-      {tab === "when" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}><WasteWhen F={F} /></div>}
+      {tab === "when" && <WasteWhen F={F} />}
       {tab === "where" && <div className="grid forecast-detail">
-        <div className="panel c7">
-          <div className="ph"><h2>Where most of the waste comes from</h2></div>
-          {ingTot.length ? <StackH items={topW.map(([name, , id]) => [name, id])} series={stackW} fmt={(v) => peso(v)} axis={(v) => "₱" + num(v)} label="Waste by ingredient and type" labelWidth={150} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No waste recorded in this period.</div>}
-        </div>
-        <div className="panel c5">
-          <div className="ph"><h2>Stock by days to expiry · {fd(LAST, true)}</h2><Info t="Stock on hand by days left before expiry. Near-expiry alerts go to Telegram." /></div>
-          <HBars fill items={buckets.map((b, k) => [b.label, b.v, k, k === 0 ? "var(--bad)" : k === 1 ? "#F59E0B" : "var(--accent)"])} fmt={(v) => peso(v)} axis={(v) => (v >= 1000 ? "₱" + num(v / 1000) + "k" : "₱" + num(v))} label="Stock value by days left" labelWidth={110} />
-        </div>
+        <section className="panel c12 workflow-card">
+          <h2>{peso(wTotal, 2)} total waste</h2>
+          <p className="note">Top five ingredients by recorded waste cost</p>
+          {ingTot.length ? <StackH items={topW.map(([name, , id]) => [name, id])} series={stackW} fmt={peso} axis={peso} label="Waste by ingredient and type" labelWidth={150} onRow={(id) => set({ wtab: "when", ing: +id })} /> : <p className="note">No waste recorded in this period.</p>}
+          {topW.length > 0 && <div className="workflow-field">{topW.map(([name, , id]) => <button key={id} className="linkbtn" onClick={() => set({ wtab: "when", ing: id })}>View {name} records</button>)}</div>}
+        </section>
         <details className="panel c12 workflow-detail"><summary>Waste trends and purchase share</summary><div className="grid">
         <div className="panel c7">
           <div className="ph"><h2>Spoilage and expiry</h2>{longW && <AggSeg S={S} set={set} />}<Info t="Spoilage: went bad before expiry. Expiry: kept past its shelf life." /></div>

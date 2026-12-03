@@ -76,7 +76,6 @@ export function LoginPage({ onSignIn }) {
             <button className="login-submit" type="submit" disabled={busy || !username.trim() || !password}>
               Sign in <Icon d="M5 12h14M13 6l6 6-6 6" />
             </button>
-            <p className="login-support">For sign-in help, contact your Makisushi administrator.</p>
           </form>
         </div>
       </main>

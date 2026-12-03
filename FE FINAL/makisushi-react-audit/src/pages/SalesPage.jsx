@@ -1,11 +1,11 @@
 // Sales and ingredient use: net sales over time and by category, the top-selling dishes, and (under the same tab bar)
 // the kitchen's ingredient use: busy weekdays and months, and the few ingredients that carry most of the value.
-import { D, MON, dateOf, D0, win, IS, IT, LAST, PAL, bucketsFor, partNote, bucketUnit } from "../lib/model.js";
+import { D, MON, fd, dateOf, D0, win, IS, IT, LAST, PAL, bucketsFor, partNote, bucketUnit } from "../lib/model.js";
 import { YCOL, tabOf, chanName, chanColor } from "../lib/constants.js";
 import { peso, kpeso, num, pct, sum } from "../lib/format.js";
 import { cleanName } from "../lib/upload.js";
-import { ComboChart, HBars, Donut, StackCols, GroupCols, DivBars, rankWithShare } from "../components/Charts.jsx";
-import { Kpi, Kpis, deltaEl, Info, AggSeg } from "../components/ui.jsx";
+import { ComboChart, HBars, StackCols, GroupCols } from "../components/Charts.jsx";
+import { Info, AggSeg } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
 import { UploadSalesPanel } from "./UploadPanels.jsx";
 import { UsePage } from "./UsePage.jsx";
@@ -24,15 +24,12 @@ function itemTotals(a, b, ci, chi = -1) {
   return m;
 }
 
-// a long dish name, cut to fit one row of a chart
-const cut = (n, max = 29) => (n && n.length > max ? n.slice(0, max - 1).trimEnd() + "…" : n);
-
 export function SalesPage({ F }) {
-  const { S, set, up, goto } = useApp();
+  const { S, set, up } = useApp();
   const tab = tabOf("sales", S);
-  if (tab === "time" || tab === "what") {
+  if (tab === "time") {
     if (!F.length) return <div className="panel empty">No ingredients match these filters. Press Clear filters.</div>;
-    return <UsePage F={F} tab={tab} />;
+    return <UsePage F={F} />;
   }
 
   const w = win(S), cats = D.cats, ci = S.cat ? cats.indexOf(S.cat) : -1;
@@ -41,14 +38,13 @@ export function SalesPage({ F }) {
   const inCat = (r) => (ci < 0 || r[1] === ci) && (chi < 0 || r[2] === chi);
   const rows = D.sales.filter((r) => r[0] >= w.a && r[0] <= w.b && inCat(r));
   const prev = D.sales.filter((r) => r[0] >= w.pa && r[0] <= w.pb && inCat(r));
-  const net = sum(rows.map((r) => r[3])), lines = sum(rows.map((r) => r[5])), qn = sum(rows.map((r) => r[4]));
-  const netP = sum(prev.map((r) => r[3])), linesP = sum(prev.map((r) => r[5])), qnP = sum(prev.map((r) => r[4]));
+  const net = sum(rows.map((r) => r[3])), lines = sum(rows.map((r) => r[5]));
+  const netP = sum(prev.map((r) => r[3]));
   const hasPrev = w.pb >= 0 && w.pa <= w.pb;
 
   // categories: share in the period
   const catNow = {};
   rows.forEach((r) => { catNow[r[1]] = (catNow[r[1]] || 0) + r[3]; });
-  const byCat = Object.keys(catNow).map(Number).sort((a, b) => catNow[b] - catNow[a]).slice(0, 8);
 
   // dishes in the period, by number sold, and how each moved against the period before
   const named = new Map();
@@ -78,12 +74,6 @@ export function SalesPage({ F }) {
   });
   const topNames = new Set(mostSold.map((x) => x.name.toLowerCase()));
   const leastSold = [...regular.entries()].filter(([k]) => !topNames.has(k)).map(([k, nm]) => ({ name: nm, q: (named.get(k) || { q: 0 }).q })).sort((x, y) => x.q - y.q).slice(0, 8);
-  const prevQ = new Map();
-  if (hasPrev) itemTotals(w.pa, w.pb, ci, chi).forEach((o, id) => { const k = cleanName(IT[id][0]).toLowerCase(); prevQ.set(k, (prevQ.get(k) || 0) + o.q); });
-  const movers = hasPrev ? allD.map((d) => ({ name: d.name, q: d.q, p: prevQ.get(d.name.toLowerCase()) || 0 })).filter((d) => d.p >= 10 && d.q + d.p >= 20).map((d) => ({ ...d, g: d.q - d.p })).sort((x, y) => y.g - x.g) : [];
-  const moverItems = [...movers.filter((d) => d.g > 0).slice(0, 4), ...movers.filter((d) => d.g < 0).slice(-4)].map((d) => [d.name, d.g]);
-  const rankNet = rankWithShare(byNet.slice(0, 12).map((x) => [x.name, x.n]), sum(byNet.map((x) => x.n)));
-
   // Everything below follows the Period and Menu category filters. The period is set against the same days of every earlier year
   // back to 2021 (year over year); for "All data" each calendar year is shown as recorded (2021 starts in September, 2026 ends on 8 September).
   const dayOf = (ms) => Math.round((ms - D0) / 864e5);
@@ -115,29 +105,6 @@ export function SalesPage({ F }) {
     return o;
   };
 
-  // the growth number: the period against the same days one year earlier (for All data, 1 January to the latest day of each year)
-  const curW = multi ? { a: dayOf(Date.UTC(lastY, 0, 1)), b: w.b } : { a: w.a, b: w.b };
-  const prevW = { a: shiftY(curW.a, 1), b: shiftY(curW.b, 1) };
-  const yoyNet = netIn(curW.a, curW.b), yoyPrev = prevW.a >= 0 ? netIn(prevW.a, prevW.b) : 0;
-  const yoy = yoyPrev > 0 ? yoyNet / yoyPrev - 1 : null;
-
-  // the trend: one line per year over the same days (months across the year for All data)
-  let trendX, trendLines, trendNote = "";
-  if (multi) {
-    trendX = MON;
-    trendLines = yoyW.map((c) => {
-      const vals = new Array(12).fill(null);
-      for (let i = c.a; i <= c.b; i++) { const m = dateOf(i).getUTCMonth(); vals[m] = (vals[m] || 0) + dayNet[i]; }
-      if (c.b === LAST && dateOf(LAST + 1).getUTCDate() !== 1) vals[dateOf(LAST).getUTCMonth()] = null;
-      return { vals, label: c.label, color: c.year >= lastY - 1 ? yearCol(c) : "#94A3B8" };
-    });
-  } else {
-    const cur = yoyW[yoyW.length - 1], base = bucketsFor(cur.a, cur.b, 31);
-    trendX = base.map((x) => x.label); trendNote = partNote(base);
-    trendLines = yoyW.filter((c) => !c.part).map((c) => { const bl = bucketsFor(c.a, c.b, 31); return { vals: base.map((_, k) => (bl[k] ? netIn(bl[k].a, bl[k].b) : null)), label: c.label, color: yearCol(c) }; });
-  }
-
-  // year over year: the total per year, or split by category (by dish when one category is chosen)
   const by = S.yoyBy === "cat" ? "cat" : "total";
   const yoyBy = ci >= 0 ? "dish" : "category";
   const totals = yoyW.map((c) => netIn(c.a, c.b));
@@ -169,40 +136,41 @@ export function SalesPage({ F }) {
   const donutRest = sum(catRank.slice(5).map((k) => catNow[k]));
   if (donutRest > 0) donutTop.push(["Other", donutRest]);
 
+  const dishRanking = S.dishRankBy === "value" ? byNet : byQty;
+  const dishTable = (entries) => <div className="tablewrap"><table>
+    <thead><tr><th>Dish</th><th>Units sold</th><th>Net sales</th></tr></thead>
+    <tbody>{entries.map((d) => <tr key={d.name}><td>{d.name}</td><td>{num(d.q)}</td><td>{peso(d.n, 2)}</td></tr>)}</tbody>
+  </table></div>;
   return (
     <>
-      <div className="pb-head">
-        <Kpis>
-          <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} onGo={goto} />
-          <Kpi label="Order lines" value={num(lines)} delta={hasPrev ? deltaEl(lines, linesP, num, false) : ""}
-            info="One line per dish on a receipt. The sales export has no receipt number, so lines are counted." onGo={goto} />
-          <Kpi label="Average per order line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
-            info="Net sales per order line, not per receipt." onGo={goto} />
-          <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""} onGo={goto} />
-          <Kpi label="Year-over-year growth" value={yoy === null ? "–" : (yoy >= 0 ? "+" : "−") + Math.abs(yoy * 100).toFixed(1) + "%"}
-            delta={<span className="t-flat">{yoy === null ? "no earlier year in the data" : yLab(curW.a, curW.b) + " against " + yLab(prevW.a, prevW.b)}</span>}
-            info="Against the same days a year earlier." onGo={goto} />
-        </Kpis>
-      </div>
-      <div className={tab === "overview" ? "workflow" : "grid canvas"}>
+      <div className="workflow">
         {up && <UploadSalesPanel up={up} />}
-        {tab === "overview" && (
-          <>
             <section className="panel workflow-card">
-              <div className="ph"><h2>Sales trend</h2>
-                <button className="btn noprint" type="button" aria-pressed={!!S.compareSales} onClick={() => set({ compareSales: !S.compareSales })}>Compare years</button>
+              <div className="ph"><h2>{peso(net, 2)} net sales</h2>
+                <button className="btn" type="button" disabled={!hasPrev} aria-pressed={!!S.compareSales && hasPrev} onClick={() => set({ compareSales: !S.compareSales })}>Compare with prior period</button>
               </div>
-              <p className="note">{S.cat || "All menu categories"} · {S.chan ? chanName(S.chan) : "All channels"}</p>
-              {!S.compareSales && <ComboChart x={stk.map((bucket) => bucket.label)} h={280} yfmt={kpeso}
-                lines={[{ vals: stk.map((bucket) => netIn(bucket.a, bucket.b)), color: "var(--accent)", name: "Net sales", fmt: peso }]} />}
-              {S.compareSales && <>
-              <div className="ph"><h3>Same period by year</h3><Info t="One line per year over the same days. A year the data does not cover is left out." /></div>
-              <ComboChart x={trendX} h={240} yfmt={kpeso} lines={trendLines.map((l, k) => ({ vals: l.vals, color: l.color, w: l.color === "#94A3B8" ? 1.2 : k === trendLines.length - 1 ? 2.8 : 2.2, name: l.label, fmt: peso }))} />
-              <div className="legend">{trendLines.filter((l) => l.color !== "#94A3B8").map((l) => <span key={l.label}><i style={{ background: l.color }} />{l.label}</span>)}{trendLines.some((l) => l.color === "#94A3B8") && <span><i style={{ background: "#94A3B8" }} />Earlier years ({trendLines.filter((l) => l.color === "#94A3B8").map((l) => l.label).join(", ")})</span>}{trendNote && <span>{trendNote}</span>}</div>
-              </>}
+              {S.compareSales && hasPrev && <p className="note">Prior period · {fd(w.pa, true)} to {fd(w.pb, true)} · {peso(netP, 2)} net sales</p>}
+              <ComboChart x={stk.map((bucket) => bucket.label)} h={280} yfmt={kpeso}
+                lines={[
+                  { vals: stk.map((bucket) => netIn(bucket.a, bucket.b)), color: "var(--accent)", name: "Net sales", fmt: peso },
+                  ...(S.compareSales && hasPrev ? [{ vals: stk.map((bucket) => {
+                    const start = w.pa + bucket.a - w.a, end = w.pa + bucket.b - w.a;
+                    return end <= w.pb ? netIn(start, end) : null;
+                  }), color: "var(--warn)", name: "Prior period", fmt: peso, dash: true }] : []),
+                ]} />
+            </section>
+            <section className="panel workflow-card">
+              <div className="ph"><h2>Top dishes</h2></div>
+              <label className="workflow-field">Rank by <select aria-label="Rank by" value={S.dishRankBy || "units"} onChange={(e) => set({ dishRankBy: e.target.value })}>
+                <option value="units">Units sold</option><option value="value">Net sales</option>
+              </select></label>
+              {dishRanking.length ? dishTable(dishRanking.slice(0, 5)) : <p className="note">No recorded dish sales in this period.</p>}
+              {dishRanking.length > 5 && <details className="workflow-detail"><summary>Full ranking</summary>{dishTable(dishRanking)}</details>}
+              {leastSold.length > 0 && <details className="workflow-detail"><summary>Least-sold regular dishes</summary>{dishTable(leastSold.map((d) => ({ ...d, n: named.get(d.name.toLowerCase())?.n || 0 })))}</details>}
             </section>
             <details className="panel workflow-detail">
               <summary>Sales breakdowns</summary>
+              <p className="note">{num(lines)} order lines · {peso(lines ? net / lines : 0, 2)} average per order line</p>
               <div className="grid">
             <div className="panel c4">
               <div className="ph"><h2>Sales by category</h2></div>
@@ -240,28 +208,7 @@ export function SalesPage({ F }) {
             </div>
               </div>
             </details>
-          </>
-        )}
-        {tab === "products" && (
-          <>
-            <div className="panel c4">
-              <div className="ph"><h2>Most sold dishes</h2><Info t="The 10 dishes with the most units sold in the period." /></div>
-              <HBars fill items={mostSold.map((x) => [cut(x.name), x.q])} fmt={(vv) => num(vv)} axis={(vv) => num(vv)} color="var(--accent)" label="Most sold dishes" labelWidth={195} />
-            </div>
-            <div className="panel c4">
-              <div className="ph"><h2>Least sold dishes</h2><Info t="Dishes on the menu that sell nearly every month, with the fewest units in the period." /></div>
-              {leastSold.length ? <HBars fill items={leastSold.map((x) => [cut(x.name), x.q])} fmt={(vv) => num(vv)} axis={(vv) => num(vv)} color="#F59E0B" label="Least sold dishes" labelWidth={195} /> : <div className="empty">{chi >= 0 ? "The dishes sold on " + chanName(S.chan) + " nearly every month are all in the most sold list." : "No regular dishes."}</div>}
-            </div>
-            <div className="panel c4">
-              <div className="ph"><h2>Dishes moving most (units)</h2><Info t="Units sold minus the period before, for dishes that sold at least 10 units before." /></div>
-              {moverItems.length ? <DivBars items={moverItems} label="Dishes moving most" up="Selling more" down="Selling less" labelWidth={170} floor={5} unitFmt={(v) => (v > 0 ? "+" : "") + Math.round(v)} /> : <div className="empty">{hasPrev ? "No dish changed enough to show." : "No earlier period to compare."}</div>}
-            </div>
-            <div className="panel c12">
-              <div className="ph"><h2>Net sales by dish</h2><Info t="The 12 dishes with the most net sales (after discounts) in the period." /></div>
-              {byNet.length > 1 ? <HBars fill items={rankNet.items.map((it) => [cut(it[0], 34), ...it.slice(1)])} notes={rankNet.notes} fmt={peso} axis={kpeso} label="Net sales by dish" labelWidth={240} /> : <div className="empty">No sales in this period.</div>}
-            </div>
-          </>
-        )}
+
       </div>
     </>
   );

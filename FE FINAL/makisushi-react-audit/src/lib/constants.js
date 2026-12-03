@@ -6,32 +6,31 @@ import { N } from "./model.js";
 export const DESTINATIONS = [
   ["Today", "today", [["today", null, "Today"]]],
   ["Purchasing", "buy", [
-    ["buy", "next", "Next order"], ["buy", "prep", "Daily prep"], ["buy", "plan", "14-day plan"],
-    ["track", "w1", "Tracking"], ["buy", "level", "Policy comparison"],
+    ["buy", "next", "Order plan"], ["buy", "prep", "Daily prep"], ["track", "w1", "Tracking"],
   ]],
   ["Monitor", "inv", [
-    ["inv", "monitor", "Exceptions"], ["inv", "risk", "Running out"], ["inv", "status", "Stock detail"],
-    ["inv", "outs", "Stockouts"], ["waste", "where", "Waste"], ["waste", "when", "Waste log"], ["pred", "forecast", "14-day forecast"], ["pred", "byIng", "By ingredient"],
+    ["inv", "monitor", "Exceptions"], ["inv", "outs", "Stockout history"],
+    ["waste", "where", "Waste summary"], ["waste", "when", "Waste log"], ["pred", "forecast", "14-day forecast"],
   ]],
   ["Analysis", "sales", [
-    ["sales", "overview", "Sales"], ["sales", "time", "Ingredient use"], ["sales", "products", "Top dishes"],
-    ["sales", "what", "Most used"], ["pred", "year", "Planning outlook"], ["pred", "weather", "Weather and calendar"], ["reports", null, "Reports"],
+    ["sales", "overview", "Sales"], ["sales", "time", "Ingredient use"],
+    ["pred", "year", "Monthly outlook"], ["pred", "weather", "Demand patterns"], ["reports", null, "Reports"],
   ]],
 ];
 export const PAGES = [...new Set(DESTINATIONS.flatMap(([, , links]) => links.map(([page]) => page)))];
 export const SUBTABS = {
-  buy: { key: "btab", def: "next", list: [["next", "Next order"], ["plan", "14-day plan"], ["prep", "Daily prep"], ["level", "Policy comparison"]] },
-  pred: { key: "ptab", def: "forecast", list: [["forecast", "14-day forecast"], ["byIng", "By ingredient"], ["year", "Planning outlook"], ["weather", "Weather and calendar"]] },
+  buy: { key: "btab", def: "next", list: [["next", "Next order"], ["prep", "Daily prep"], ["level", "Policy comparison"]] },
+  pred: { key: "ptab", def: "forecast", list: [["forecast", "14-day forecast"], ["year", "Planning outlook"], ["weather", "Weather and calendar"]] },
   waste: { key: "wtab", def: "where", list: [["where", "Waste"], ["when", "Waste log"]] },
   inv: { key: "itab", def: "monitor", list: [["monitor", "Exceptions"], ["status", "Stock detail"], ["risk", "Running out"], ["outs", "Stockouts"]] },
-  sales: { key: "stab", def: "overview", list: [["overview", "Sales"], ["products", "Top dishes"], ["time", "Ingredient use"], ["what", "Most used"]] },
+  sales: { key: "stab", def: "overview", list: [["overview", "Sales"], ["time", "Ingredient use"]] },
   track: { key: "ttab", def: "w1", list: [["w1", "Plan week 1"], ["w2", "Plan week 2"], ["hist", "History"]] },
 };
 // the sub-page that is open on a page (an unknown or old value means the first one)
 export function tabOf(page, S) {
   const sub = SUBTABS[page];
   if (!sub) return null;
-  const v = page === "buy" && S.btab === "orders" ? "plan" : S[sub.key];
+  const v = S[sub.key];
   return sub.list.some((t) => t[0] === v) ? v : sub.def;
 }
 

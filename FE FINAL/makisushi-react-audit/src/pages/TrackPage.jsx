@@ -2,12 +2,11 @@
 // ordered; once the week is over the waste and stockout days are read from the records. Saved to
 // dw.fact_recommendation_outcome through the server (the page itself never talks to the database).
 import { useCallback, useEffect, useState } from "react";
-import { D, LAST, BYID, idxOf, fiso, dateOf } from "../lib/model.js";
-import { peso, num, pct, qty, sum, packQty } from "../lib/format.js";
-import { Kpi, Kpis, Chip, Info, NoteTip } from "../components/ui.jsx";
-import { Donut, StackCols } from "../components/Charts.jsx";
+import { D, LAST, BYID, idxOf, dateOf } from "../lib/model.js";
+import { num, qty, sum, packQty } from "../lib/format.js";
+import { Donut } from "../components/Charts.jsx";
 import { useApp } from "../AppContext.js";
-import { dateLabel } from "../lib/operations.js";
+import { dateLabel, planDates } from "../lib/operations.js";
 import { readDone } from "./BuyPage.jsx";
 
 const iso = (i) => dateOf(i).toISOString().slice(0, 10);
@@ -32,14 +31,15 @@ function fromRecords(line) {
 }
 
 export function TrackPage() {
-  const { toast, S, set } = useApp();
+  const { toast, S, set, goto } = useApp();
   const [data, setData] = useState({ loading: true, error: null, rows: [] });
   const [draft, setDraft] = useState({});     // key -> { implemented, qty }
   const [busy, setBusy] = useState("");
+  const [search, setSearch] = useState("");
   const run = storedRun(), lines = planLines(run), otherPlan = run.id !== D.opt.run_id;
 
   const load = useCallback(() => {
-    fetch("/api/tracking").then(async (r) => {
+    return fetch("/api/tracking").then(async (r) => {
       const j = await r.json();
       if (!r.ok) throw new Error(j.detail || j.error || r.statusText);
       setData({ loading: false, error: null, rows: j.rows });
@@ -63,7 +63,7 @@ export function TrackPage() {
   // the last save, so that it can be undone: each line with the row it had before (null when it was new)
   const [undo, setUndo] = useState(null);
   const remember = (list) => setUndo({ list: list.map((l) => ({ l, prev: saved(l) || null })) });
-  const lineBody = (l, st) => ({ opt_run_id: runId, ingredient_id: l.i.id, week_no: l.p.week });
+  const lineBody = (l) => ({ opt_run_id: runId, ingredient_id: l.i.id, week_no: l.p.week });
   const undoLast = async () => {
     if (!undo) return;
     setBusy("undo");
@@ -78,7 +78,7 @@ export function TrackPage() {
     } catch (e) {
       toast("Not undone, nothing changed: " + e.message);
     } finally {
-      setBusy(""); load();
+      await load(); setBusy("");
     }
   };
 
@@ -129,135 +129,102 @@ export function TrackPage() {
     } catch (e) {
       toast("Nothing was saved: " + e.message);
     } finally {
-      setBusy(""); load();
+      await load(); setBusy("");
     }
   };
 
   const weeks = [...new Set(lines.map((l) => l.p.week))];
-  const ttab = S.ttab === "hist" || weeks.some((w) => S.ttab === "w" + w) ? S.ttab : "w" + (weeks[0] || 1);
+  const currentWeek = weeks.find((w) => {
+    const line = lines.find((l) => l.p.week === w);
+    const today = idxOf(planDates().todayISO);
+    return today >= line.start && today <= line.start + 6;
+  }) || weeks[0];
+  const ttab = S.ttab === "hist" ? "hist" : weeks.some((w) => S.ttab === "w" + w) ? S.ttab : "w" + currentWeek;
   const cohort = lines.filter((l) => ttab === "w" + l.p.week);
-  const savedLines = cohort.map((l) => ({ l, s: saved(l) })).filter((x) => x.s);
-  const nFollowed = savedLines.filter((x) => x.s.implemented).length;
-  const plannedV = sum(savedLines.map((x) => x.l.p.cost)), actualV = sum(savedLines.map((x) => (x.s.actual_order_qty || 0) * x.l.i.cost));
-  const withDays = (flag) => savedLines.filter((x) => x.s.implemented === flag && x.s.actual_stockout_days !== null);
-  const avgDays = (rows) => (rows.length ? sum(rows.map((x) => x.s.actual_stockout_days)) / rows.length : null);
-  const dF = avgDays(withDays(true)), dN = avgDays(withDays(false));
+  const recorded = cohort.filter(saved);
+  const pending = cohort.filter((l) => !saved(l));
+  const recordable = cohort[0] && cohort[0].ws <= planDates().todayISO;
+  const packSize = (l) => l.p.packs > 0 && l.p.rule !== "daily market buy" ? l.p.qty / l.p.packs : 0;
+  const formatActual = (value, size, unit) => value == null ? "—" : size ? num(value / size, 2) + " packs" : qty(value, unit);
+  const findText = search.trim().toLowerCase();
+  const followed = data.rows.filter((row) => row.implemented).length;
+  const history = data.rows.map((row) => {
+    const chosen = row.opt_run_id === runId ? lines.find((l) => l.i.id === row.ingredient_id && l.ws === row.week_start) : null;
+    const ingredient = chosen?.i.name || row.ingredient_name || BYID[row.ingredient_id]?.name || `Ingredient ${row.ingredient_id}`;
+    const supplier = row.supplier_name || chosen?.i.supname || "—";
+    const size = chosen ? packSize(chosen) : row.planned_packs > 0 ? row.planned_qty / row.planned_packs : 0;
+    const packs = chosen?.p.packs ?? row.planned_packs;
+    return { ...row, ingredient, supplier, size, packs };
+  }).filter((row) => [row.ingredient, row.supplier, row.opt_run_id, row.week_start].some((value) => String(value).toLowerCase().includes(findText)));
 
-  // history by week over every saved row
-  const byWeek = {};
-  data.rows.forEach((r) => {
-    const id = r.opt_run_id + "/" + r.week_start;
-    const o = byWeek[id] || (byWeek[id] = { id, run: r.opt_run_id, ws: r.week_start, n: 0, yes: 0, days: 0, last: r.recorded_at });
-    o.n++; if (r.implemented) o.yes++; o.days += r.actual_stockout_days || 0; if (r.recorded_at > o.last) o.last = r.recorded_at;
-  });
-  const history = Object.values(byWeek).sort((a, b) => (a.ws < b.ws ? 1 : -1));
+  function decisionTable(rows) {
+    const groups = new Map();
+    for (const l of rows) {
+      if (!groups.has(l.i.supname)) groups.set(l.i.supname, []);
+      groups.get(l.i.supname).push(l);
+    }
+    return rows.length ? <div className="tablewrap"><table>
+      <thead><tr><th>Ingredient</th><th>Planned packs</th><th>Followed?</th><th>Actual packs or quantity</th><th>Decision</th></tr></thead>
+      {[...groups].map(([supplier, items]) => <tbody key={supplier}>
+        <tr className="sup"><th colSpan={5}>{supplier}</th></tr>
+        {items.map((l) => {
+          const st = state(l), s = saved(l), dirty = !!draft[key(l)], size = packSize(l);
+          const editable = recordable && !busy;
+          return <tr key={key(l)}>
+            <td>{l.i.name}</td><td>{size ? <>{l.p.packs}<small>{packQty(size, l.i.uom)} per pack</small></> : qty(l.p.qty, l.i.uom)}</td>
+            <td><div className="seg">
+              <button disabled={!editable} aria-pressed={st.implemented === true} onClick={() => edit(l, { implemented: true, qty: String(l.p.qty), packsInput: undefined })}>Yes</button>
+              <button disabled={!editable} aria-pressed={st.implemented === false} onClick={() => edit(l, { implemented: false, qty: st.implemented === true ? "" : st.qty, packsInput: undefined })}>No</button>
+            </div></td>
+            <td><input type="number" min="0" step="any" aria-label={`Actual ${size ? "packs" : l.i.uom} for ${l.i.name}`} className="numin"
+              value={st.packsInput ?? (st.qty === "" ? "" : size ? Number((Number(st.qty) / size).toFixed(4)) : st.qty)}
+              disabled={!editable || st.implemented === null}
+              onChange={(e) => edit(l, { packsInput: e.target.value, qty: e.target.value === "" ? "" : String(Number(e.target.value) * (size || 1)) })} />
+              {" "}{size ? "packs" : l.i.uom}</td>
+            <td><button className="btn" disabled={!editable || st.implemented === null || (!!s && !dirty)} onClick={() => save(l)}>{busy === key(l) ? "Saving…" : s && !dirty ? "Saved" : "Save"}</button></td>
+          </tr>;
+        })}
+      </tbody>)}
+    </table></div> : <p className="note">No decisions in this list.</p>;
+  }
 
   if (data.loading) return <div className="panel empty">Loading the tracking records…</div>;
   if (data.error) return <div className="panel"><h2>The tracking records could not be loaded</h2><p className="note">{data.error}</p><button className="linkbtn" onClick={load}>Try again</button></div>;
-
-  return (
-    <>
-      <div className="pb-head">
-        {otherPlan && <p className="note">Tracking is tied to saved warehouse plans. Showing plan {runId}.</p>}
-        {ttab !== "hist" && <>
-        <p className="note">Plan {runId} · Week of {dateLabel(cohort[0]?.ws)}</p>
-        <Kpis>
-          <Kpi label="Recorded" value={`${savedLines.length} of ${cohort.length}`} delta={<span className="t-flat">recommended orders for this week</span>}
-            info="How many of the plan's recommended orders have a record of what was done." />
-          <Kpi label="Followed" value={savedLines.length ? pct(nFollowed / savedLines.length, 0) : "–"} delta={<span className="t-flat">{nFollowed} of {savedLines.length} recorded</span>}
-            info="Share of the recorded orders that were placed as recommended." />
-          <Kpi label="Spent vs planned" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
-            info="What was really ordered (at standard cost) against the plan, for the recorded orders." />
-          <Kpi act={{ page: "inv", tab: "outs", hint: "Stockouts" }} label="Stockout days per order" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
-            delta={<span className="t-flat">{dN === null ? "followed orders" : `followed · ${dN.toFixed(1)} when not followed`}</span>}
-            info="Average days run out per order, followed vs not. Filled in once the week is over." />
-        </Kpis>
-        </>}
-        <div className="seg" role="group" aria-label="Tracking periods">
-          {weeks.map((w) => <button key={w} aria-pressed={ttab === "w" + w} onClick={() => set({ ttab: "w" + w })}>
-            Week of {dateLabel(lines.find((l) => l.p.week === w).ws)}
-          </button>)}
-          <button aria-pressed={ttab === "hist"} onClick={() => set({ ttab: "hist" })}>History</button>
-        </div>
-      </div>
-      <div className="grid canvas" style={ttab === "hist" ? { gridTemplateRows: "minmax(0, 1fr)" } : undefined}>
-        {weeks.filter((w) => ttab === "w" + w).map((wkNo) => {
-          const rows = lines.filter((l) => l.p.week === wkNo);
-          return (
-            <div className="panel c12" key={wkNo}>
-              <div className="ph">
-                <h2>Plan {runId} · Week of {dateLabel(rows[0].ws)}</h2>
-                <Chip cls="flat">{rows.filter((l) => saved(l)).length} of {rows.length} recorded</Chip>
-                {undo && <button className="btn noprint" style={{ marginLeft: "auto" }} disabled={!!busy} onClick={undoLast}>Undo last save</button>}
-                <button className="btn pri noprint" style={{ marginLeft: undo ? 8 : "auto" }} disabled={!!busy} onClick={() => saveAll(rows)}>Save all</button>
-                <Info t="Yes if ordered as recommended, No if not or changed. Enter what you really ordered." />
-              </div>
-              <div className="tablewrap">
-                <table>
-                  <thead><tr><th>Ingredient</th><th>Recommended</th><th>Followed?</th><th className="n">Really ordered</th><th className="n" data-t="Filled in from the records after the week">Waste</th><th className="n" data-t="Filled in from the records after the week">Stockout days</th><th></th></tr></thead>
-                  <tbody>
-                    {rows.map((l) => {
-                      const st = state(l), s = saved(l), rec = l.ended ? fromRecords(l) : null, dirty = !!draft[key(l)];
-                      return (
-                        <tr key={key(l)}>
-                          <td><b>{l.i.name}</b><small>{l.i.supname}</small></td>
-                          <td>{l.p.rule === "daily market buy" ? <><b>{qty(l.p.qty, l.i.uom)}</b> <small>buy fresh each day</small></> : <><b>{l.p.packs} × {packQty(l.i.pack, l.i.uom)}</b> <small>{qty(l.p.qty, l.i.uom)} · {peso(l.p.cost)}</small></>}</td>
-                          <td>
-                            <div className="seg">
-                              <button aria-pressed={st.implemented === true} onClick={() => edit(l, { implemented: true, qty: st.qty === "" || st.implemented === false ? String(l.p.qty) : st.qty })}>Yes</button>
-                              <button aria-pressed={st.implemented === false} onClick={() => edit(l, { implemented: false, qty: st.implemented === true ? "" : st.qty })}>No</button>
-                            </div>
-                          </td>
-                          <td className="n">
-                            <input type="number" min="0" step="any" className="numin" aria-label={`Quantity of ${l.i.name} really ordered`} value={st.qty}
-                              disabled={st.implemented === null} placeholder={st.implemented === null ? "" : "0"} onChange={(e) => edit(l, { qty: e.target.value })} /> <small>{l.i.uom}</small>
-                          </td>
-                          <td className="n">{rec ? `${num(rec.waste, 1)} ${l.i.uom}` : s && s.actual_waste_qty !== null ? `${num(s.actual_waste_qty, 1)} ${l.i.uom}` : <span className="t-flat" data-t="Filled in from the records after the week">–</span>}</td>
-                          <td className="n">{rec ? rec.days : s && s.actual_stockout_days !== null ? s.actual_stockout_days : <span className="t-flat" data-t="Filled in from the records after the week">–</span>}</td>
-                          <td className="n">
-                            <button className="btn pri" disabled={busy === key(l) || st.implemented === null || (!!s && !dirty)} onClick={() => save(l)}>{busy === key(l) ? "Saving…" : s && !dirty ? "Saved" : "Save"}</button>
-                            {s && !dirty && <small>{new Date(s.recorded_at).toLocaleDateString("en", { day: "numeric", month: "short" })}</small>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          );
-        })}
-        {!lines.length && <div className="panel c12 empty">The loaded plan has no orders to record.</div>}
-        {ttab === "hist" && (
-          <>
-            <div className="panel c4">
-              <div className="ph"><h2>Followed across all recorded plans</h2><Info t="Share of all saved records where the recommended order was placed." /></div>
-              {history.length ? <Donut items={[["Followed", sum(history.map((h) => h.yes))], ["Not followed", sum(history.map((h) => h.n - h.yes))]]} colors={["#10B981", "#F59E0B"]} size="auto" center={`${sum(history.map((h) => h.yes))} of ${sum(history.map((h) => h.n))}`} sub="recorded orders" label="Recommendations followed" /> : <div className="empty">No decisions recorded yet.</div>}
-            </div>
-            <div className="panel c8">
-          <div className="ph"><h2>Decision history</h2></div>
-          {history.length ? (
-            <div className="tablewrap">
-              <table>
-                <thead><tr><th>Plan</th><th>Week of</th><th className="n">Orders recorded</th><th className="n">Followed</th><th className="n">Not followed</th><th className="n">Stockout days</th><th>Last recorded</th></tr></thead>
-                <tbody>
-                  {history.map((h) => (
-                    <tr key={h.id}>
-                      <td>{h.run}</td>
-                      <td><b>{fiso(h.ws)}</b> {h.ws.slice(0, 4)}</td>
-                      <td className="n">{h.n}</td><td className="n">{h.yes}</td><td className="n">{h.n - h.yes}</td><td className="n">{h.days}</td>
-                      <td>{new Date(h.last).toLocaleDateString("en", { day: "numeric", month: "short", year: "numeric" })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <div className="empty">No decisions recorded yet. Select the dated plan week to record a decision.</div>}
-          <NoteTip t={"Waste and stockout days fill in once the week's data is uploaded."} />
-            </div>
-          </>
-        )}
-      </div>
-    </>
-  );
+  return <div className="workflow">
+    <div className="workflow-field">
+      <label>Tracking week <select aria-label="Tracking week" value={ttab} onChange={(e) => set({ ttab: e.target.value })}>
+        {weeks.map((w) => <option key={w} value={"w" + w}>Week of {dateLabel(lines.find((l) => l.p.week === w).ws)}</option>)}
+        <option value="hist">History</option>
+      </select></label>
+    </div>
+    {ttab === "hist" ? <>
+      <section className="panel workflow-card">
+        <div className="ph"><h2>Decision history</h2><strong>{followed} of {data.rows.length} followed</strong></div>
+        <label className="workflow-field">Search history <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        <div className="tablewrap"><table>
+          <thead><tr><th>Week of</th><th>Plan</th><th>Supplier</th><th>Ingredient</th><th>Planned packs</th><th>Recorded packs</th><th>Followed</th></tr></thead>
+          <tbody>{history.map((r) => <tr key={r.opt_run_id + "/" + r.week_start + "/" + r.ingredient_id}>
+            <td>{dateLabel(r.week_start)}</td><td>{r.opt_run_id}</td><td>{r.supplier}</td><td>{r.ingredient}</td>
+            <td>{r.packs ?? "—"}</td><td>{formatActual(r.actual_order_qty, r.size, r.unit || BYID[r.ingredient_id]?.uom)}</td><td>{r.implemented ? "Yes" : "No"}</td>
+          </tr>)}</tbody>
+        </table></div>
+        {!history.length && <p className="note">No matching decision records.</p>}
+      </section>
+      {data.rows.length > 0 && <details className="panel workflow-detail"><summary>Outcome summary</summary>
+        <Donut items={[["Followed", followed], ["Changed or skipped", data.rows.length - followed]]} center={`${followed} of ${data.rows.length}`} sub="followed" label="Recorded decisions" />
+        <p className="note">Stockout days across recorded order lines · {sum(data.rows.map((row) => row.actual_stockout_days || 0))}</p>
+      </details>}
+    </> : <>
+      <section className="panel workflow-card">
+        <div className="ph"><h2>Unrecorded decisions</h2><strong>{recorded.length} of {cohort.length} recorded</strong></div>
+        <p className="note">Plan {runId}{cohort[0] && ` · Week of ${dateLabel(cohort[0].ws)}`}{otherPlan && " · Saved warehouse plan"}</p>
+        {cohort[0] && !otherPlan && <button className="linkbtn" onClick={() => goto("buy", { btab: "next", orderWeek: cohort[0].p.week, orderSupplier: 0 })}>Open matching order sheet</button>}
+        {!recordable && cohort.length > 0 && <p className="note">Recording opens {dateLabel(cohort[0].ws)}.</p>}
+        {decisionTable(pending)}
+        {recordable && pending.length > 0 && <button className="btn pri" disabled={!!busy} onClick={() => saveAll(pending)}>Save decisions</button>}
+        {undo && <button className="linkbtn" disabled={!!busy} onClick={undoLast}>Undo last save</button>}
+      </section>
+      {recorded.length > 0 && <details className="panel workflow-detail"><summary>Completed decisions ({recorded.length})</summary>{decisionTable(recorded)}</details>}
+    </>}
+  </div>;
 }

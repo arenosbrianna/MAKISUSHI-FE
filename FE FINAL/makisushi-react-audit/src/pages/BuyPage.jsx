@@ -1,20 +1,17 @@
 // Purchasing: the supplier order sheet for this week and next (with the budget and the owner priority),
 // and the suppliers and prices behind it.
 import { useState } from "react";
-import { D, M, LAST, BYID, fiso, fd, dtxt, idxOf, series, consumedValue, wk, nextDelivery, isWalkin, levelLabel, levelBacktest } from "../lib/model.js";
-import { peso, kpeso, num, pct, qty, daysTxt, sum, packQty } from "../lib/format.js";
-import { TabBar, BulletBar, Chip, Info, Kpi, Kpis, NoteTip } from "../components/ui.jsx";
-import { ComboChart, Donut, HBars } from "../components/Charts.jsx";
-import { ActionsView } from "./Recommendations.jsx";
-import { RecommendationsPanel } from "./Recommendations.jsx";
+import { D, M, BYID, fiso, fd, idxOf, wk, isWalkin, levelLabel, levelBacktest } from "../lib/model.js";
+import { peso, kpeso, num, pct, qty, sum, packQty } from "../lib/format.js";
+import { BulletBar, Chip, Info, NoteTip } from "../components/ui.jsx";
+import { ComboChart, HBars } from "../components/Charts.jsx";
 import { PrepTable } from "./PrepPanel.jsx";
 import { addDays, dateLabel, planDates, supplierOrders } from "../lib/operations.js";
 import { OrderSummary } from "./TodayPage.jsx";
-import { SUBTABS, tabOf } from "../lib/constants.js";
+import { tabOf, PRIORITIES } from "../lib/constants.js";
 import { useApp } from "../AppContext.js";
-import { copyText, printBlock } from "../lib/actions.js";
+import { copyText } from "../lib/actions.js";
 import { supplierMessages } from "../lib/messages.js";
-import { PRIORITIES } from "../lib/constants.js";
 
 // "Done x of y": which orders have been placed, remembered in this browser (the Tracking page records what was really ordered)
 const orderKey = (p) => `makisushi.ordered.${D.opt.run_id}.${M.plan_start}.${p.ing}.${p.week}`;
@@ -24,9 +21,6 @@ export function readDone(p) {
     if (saved !== null) return saved === "1";
     return D.opt.run_id === D.defaultRun && localStorage.getItem(`makisushi.ordered.${M.plan_start}.${p.ing}.${p.week}`) === "1";
   } catch (e) { return false; }
-}
-function writeDone(p, v) {
-  try { localStorage.setItem(orderKey(p), v ? "1" : "0"); } catch (e) { /* not remembered */ }
 }
 const monthName = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1)).toLocaleString("en", { month: "long", timeZone: "UTC" });
 // a supplier that was late on more than 1 order in 10 over the past year
@@ -120,8 +114,6 @@ function SupplierDonut({ F, weeks, title }) {
 }
 
 function FourteenDayPlan({ F, S, set, exp }) {
-  const { toast } = useApp();
-  const msgBy = Object.fromEntries((planDates().historical ? [] : supplierMessages(F, 1)).map((m) => [m.sup, m]));
   const idset = new Set(F.map((i) => i.id)), cmpBud = M.budget[S.scen], bc = D.opt.budget_check;
   const lines = {};
   D.plan.filter((p) => idset.has(p.ing) && BYID[p.ing]).forEach((p) => { (lines[p.ing] || (lines[p.ing] = { i: BYID[p.ing], w: {} })).w[p.week] = p; });
@@ -141,7 +133,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
     return (
       <tbody key={g.sup.sup}>
         <tr className="sup"><td colSpan={5}><div className="suphead"><span><b>{g.sup.supname}</b> · {walk ? "walk-in grocery" : g.sup.contact}
-          <small>{peso(sum(g.rows.map(cost)))} · {g.sup.lead === 0 || walk ? "same day" : g.sup.lead + " d lead"}{lateNote(g.sup.sup)}</small></span>{msgBy[g.sup.sup] ? <button className="linkbtn noprint" onClick={() => copyText(msgBy[g.sup.sup].text, walk, toast)}>{walk ? "Copy shopping list" : "Copy message"}</button> : null}</div></td></tr>
+          <small>{peso(sum(g.rows.map(cost)))} · {g.sup.lead === 0 || walk ? "same day" : g.sup.lead + " d lead"}{lateNote(g.sup.sup)}</small></span></div></td></tr>
         {rows.map((l) => {
           const i = l.i, daily = isDaily(l), q = qtyOf(l);
           expRows.push([g.sup.supname, i.name, daily ? "" : (l.w[1] ? l.w[1].packs : 0), daily ? "" : (l.w[2] ? l.w[2].packs : 0), Math.round(q), i.uom, Math.round(cost(l))]);
@@ -179,7 +171,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
       <div className="panel c4">
         <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The switch changes the budget the bars compare against, not the orders." /></div>
         <BulletBar value={total} target={bud14} big={peso(total)} sub={"14-day plan vs 14-day budget " + peso(bud14)} fmt={kpeso} />
-        {bc && <BulletBar value={bc.month_total_php} target={cmpBud} big={peso(bc.month_total_php)} sub={monthName(bc.month) + " so far + this week's orders vs monthly budget " + peso(cmpBud)} fmt={kpeso} />}
+        {bc && <BulletBar value={bc.month_total_php} target={cmpBud} big={peso(bc.month_total_php)} sub={monthName(bc.month) + " spend and plan week 1 vs monthly budget " + peso(cmpBud)} fmt={kpeso} />}
         <SupplierDonut F={F} weeks={[1, 2]} title="Spend by supplier, 14 days" />
         {bc && <div className="note">{peso(cmpBud - bc.month_total_php) + " left in " + monthName(bc.month)}</div>}
         <NoteTip t="This month's purchases, market buys and planned orders all count." />
@@ -188,152 +180,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
   );
 }
 
-// the supplier orders for the chosen week, with copy-message and tick-off, and the budget as bullet graphs
-export function OrdersPanel({ F, S, set, exp, msgs }) {
-  const { toast } = useApp();
-  const [, bump] = useState(0);
-  const { historical } = planDates();
-  if (S.week === 0) return <FourteenDayPlan F={F} S={S} set={set} exp={exp} />;
-  const idset = new Set(F.map((i) => i.id)), cmpBud = M.budget[S.scen], wkb = wk(cmpBud), bc = D.opt.budget_check;
-  const wkSpend = sum(D.plan.filter((p) => p.week === S.week && idset.has(p.ing)).map((p) => p.cost));
-  const wkName = `for the week of ${dateLabel(addDays(M.plan_start, (S.week - 1) * 7))}`;
-  const arrive = (p) => {
-    const d = D.deliveries.filter((x) => x[0] === p.ing && x[1] === p.week).sort((a, b) => (a[3] < b[3] ? -1 : 1))[0];
-    return d ? fiso(d[3]) : null;
-  };
-  const groups = {};
-  D.plan.filter((p) => p.week === S.week && idset.has(p.ing)).forEach((p) => {
-    const i = BYID[p.ing];
-    (groups[i.sup] || (groups[i.sup] = { sup: i, rows: [] })).rows.push({ p, i });
-  });
-  let nOrd = 0, nDone = 0, hiddenN = 0;
-  const expRows = [];
-  const blocks = Object.values(groups).map((g) => {
-    const rows = g.rows.sort((a, b) => (b.p.qty > 0) - (a.p.qty > 0) || b.p.cost - a.p.cost);
-    const orders = rows.filter((r) => r.p.qty > 0), shown = S.allrows ? rows : orders;
-    hiddenN += rows.length - orders.length;
-    if (!shown.length) return null;
-    const total = sum(orders.map((r) => r.p.cost)), nxt = nextDelivery(rows.map((r) => r.i.id), S.week), lead = g.sup.lead;
-    const msgOrders = orders.filter((r) => r.p.rule !== "daily market buy");
-    nOrd += orders.length;
-    const walk = isWalkin(g.sup);
-    if (msgOrders.length) {
-      msgs.current[g.sup.sup] = walk
-        ? `Grocery list - ${g.sup.supname}${nxt === null ? "" : " (buy on " + dtxt(nxt) + ")"}\n` + msgOrders.map((r) => `[ ] ${r.i.name}: ${r.p.packs} x ${packQty(r.i.pack, r.i.uom)} (${qty(r.p.qty, r.i.uom)} in total)`).join("\n")
-          + orders.filter((r) => r.p.rule === "daily market buy").map((r) => `\n[ ] ${r.i.name}: about ${qty(r.p.qty, r.i.uom)} for the week (buy fresh each day)`).join("")
-        : `Hello ${g.sup.supname}, this is Makisushi. We would like to order for delivery ${nxt === null ? "as soon as possible" : "on " + dtxt(nxt)}:\n`
-          + msgOrders.map((r) => `- ${r.p.packs} x ${packQty(r.i.pack, r.i.uom)} ${r.i.name}`).join("\n") + "\nThank you!";
-    }
-    const when = nxt === null ? "" : ` · ${dtxt(nxt)}`;
-    const items = shown.map(({ p, i }) => {
-      const buy = p.qty > 0, daily = p.rule === "daily market buy", a = arrive(p), done = buy && readDone(p);
-      if (buy && done) nDone++;
-      const onHand = series(i.id).close[LAST], u = consumedValue([i.id], LAST - 27, LAST) / 28 / i.cost, daysLast = u > 0 ? onHand / u : 99;
-      const prevEnd = S.week === 2 ? ((D.plan.find((x) => x.ing === i.id && x.week === 1) || {}).end || 0) : 0;
-      const why = daily ? `Fresh produce bought at the market each day. Expected use ${wkName}: ${qty(p.demand, i.uom)}.`
-        : !buy ? (S.week === 1 ? `Enough stock. ${qty(onHand, i.uom)} on hand lasts about ${daysTxt(daysLast)} days, and expected use ${wkName} is ${qty(p.demand, i.uom)}.` : `The stock left after this week's plan (${qty(prevEnd, i.uom)}) covers next week's expected use of ${qty(p.demand, i.uom)}.`)
-          : (S.week === 1 ? `${qty(onHand, i.uom)} on hand lasts about ${daysTxt(daysLast)} days. ` : `Stock left after this week's plan: ${qty(prevEnd, i.uom)}. `) + `Expected use ${wkName}: ${qty(p.demand, i.uom)}. ${a ? (walk ? "Buy it on " : "Delivery arrives ") + a + ". " : ""}About ${qty(p.end, i.uom)} would be left as a cushion.`;
-      if (buy) expRows.push([g.sup.supname, g.sup.contact, i.name, daily ? "" : p.packs, daily ? "" : Math.round(i.pack), Math.round(p.qty), i.uom, Math.round(p.cost), a || "", S.week, daily ? "buy fresh at the market" : walk ? "buy in store" : "order from supplier"]);
-      const leadText = walk ? "Walk-in" : i.lead === 0 ? "Same day" : i.lead + (i.lead === 1 ? " day" : " days");
-      return (
-        <tr key={`${p.ing}-${p.week}`} className={`${buy ? "" : "mute"} ${done ? "done" : ""}`}>
-          <td className="chk noprint">
-            {buy && !historical && (
-              <input type="checkbox" aria-label={`${walk ? "Bought" : "Ordered"} ${i.name}`} checked={done}
-                onChange={(e) => { writeDone(p, e.target.checked); bump((n) => n + 1); }} />
-            )}
-          </td>
-          <td><b>{i.name}</b><small>{i.store}</small></td>
-          <td>
-            {!buy ? <span className="chip flat">No order needed</span>
-              : daily ? <><b>{qty(p.qty, i.uom)}</b> <span className="chip good">Buy fresh</span> <small>{peso(p.cost)}</small></>
-                : <><b>{p.packs} × {packQty(i.pack, i.uom)}</b> <small>{peso(p.cost)}{a ? " · " + a : ""}</small></>}
-          </td>
-          <td className="n">{leadText}</td>
-        </tr>
-      );
-    });
-    return {
-      total,
-      html: (
-        <tbody key={g.sup.sup}>
-          <tr className="sup"><td colSpan={5}><div className="suphead">
-            <span><b>{g.sup.supname}</b> · {walk ? "walk-in grocery" : g.sup.contact}<small>{orders.length} · {peso(total)}{when}{lateNote(g.sup.sup)}</small></span>
-            {msgOrders.length && !historical ? <button className="linkbtn noprint" onClick={() => copy(g.sup.sup, walk)}>{walk ? "Copy shopping list" : "Copy message"}</button> : null}
-          </div></td></tr>
-          {items}
-        </tbody>
-      ),
-    };
-  });
-  const copy = (key, walk) => copyText(msgs.current[key] || "", walk, toast);
-  exp.current.orders = [["Supplier", "Contact", "Ingredient", "Packs", "Pack size", "Quantity", "Unit", "Cost (PHP)", "Date", "Week", "How"], ...expRows];
-  const body = blocks.filter(Boolean).sort((a, b) => b.total - a.total).map((b) => b.html);
-  const toggle = hiddenN || S.allrows ? (
-    <button className="linkbtn noprint" onClick={() => set({ allrows: !S.allrows })}>
-      {S.allrows ? "Show only ingredients to order" : `Show ${hiddenN} with no order needed`}
-    </button>
-  ) : null;
-
-  // where the month's spend should be by the end of the plan's first week, if spending were even across the month
-  let pace = null;
-  if (bc) {
-    const y = +bc.month.slice(0, 4), m = +bc.month.slice(5, 7) - 1, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    const endWk = new Date(Date.UTC(+M.plan_start.slice(0, 4), +M.plan_start.slice(5, 7) - 1, +M.plan_start.slice(8, 10) + 6));
-    const dayInMonth = endWk.getUTCMonth() === m ? endWk.getUTCDate() : dim;
-    pace = cmpBud * (dayInMonth / dim);
-  }
-  return (
-    <div className="grid canvas">
-      <div className="panel c8" id="p-order">
-        <div className="ph">
-          <h2>Supplier orders</h2>
-          {!historical && <Chip cls={nOrd && nDone === nOrd ? "good" : "flat"}>Done {nDone} of {nOrd}</Chip>}
-          <WeekSeg S={S} set={set} />
-        </div>
-        <div className="tablewrap" style={{ maxHeight: 660, overflow: "auto" }}>
-          <table>
-            <thead><tr><th className="noprint"></th><th>Ingredient</th><th>Order quantity</th><th className="n">Lead time</th></tr></thead>
-            {body.length ? body : <tbody><tr><td colSpan={5} className="empty">No ingredients match these filters.</td></tr></tbody>}
-          </table>
-        </div>
-        {toggle}
-      </div>
-      <div className="panel c4">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The switch changes the budget the bars compare against, not the orders." /></div>
-        <BulletBar value={wkSpend} target={wkb} big={peso(wkSpend)} sub={`Plan week ${S.week} vs weekly budget ${peso(wkb)}`} fmt={kpeso} />
-        {bc && <BulletBar value={bc.month_total_php} target={cmpBud} pace={pace} big={peso(bc.month_total_php)}
-          sub={`${monthName(bc.month)} so far + this week's orders vs monthly budget ${peso(cmpBud)}`} fmt={kpeso} />}
-        <SupplierDonut F={F} weeks={[S.week === 2 ? 2 : 1]} title={`Spend by supplier, plan week ${S.week}`} />
-        {bc && <div className="note">{`${peso(cmpBud - bc.month_total_php)} left in ${monthName(bc.month)}`}</div>}
-        <NoteTip t="Black tick: the budget. Dashed line: an even pace of spending to the end of this week." />
-      </div>
-    </div>
-  );
-}
-
-// The owner picks the priority of the plan: Minimize waste (76% service level), Balanced (80%, recommended) or Maximize availability (95%).
-// Each one is a stored plan; choosing one loads its orders, deliveries and budget on every page. The numbers are each plan replayed on the past year.
-const PRIO_RUN = (key) => (key === "bal" ? D.defaultRun : key === "min" ? "min_spoilage" : "max_availability");
-function PrioritySwitch({ set }) {
-  const cur = D.opt.run_id, H = D.serviceLevels ? D.serviceLevels.historical : { episodes: 296, expiry: 11905 };
-  const keys = PRIORITIES.map((p) => PRIO_RUN(p.key));
-  return (
-    <div className="prio-switch" role="radiogroup" aria-label="Owner priority">
-      {PRIORITIES.map((p) => {
-        const id = PRIO_RUN(p.key), run = (D.planRuns || []).find((r) => r.id === id), on = id === cur;
-        return (
-          <button key={p.key} type="button" role="radio" aria-checked={on} data-t={"Past year if used: " + num(p.episodes) + " stockouts, " + peso(p.expiry) + " waste. Before: " + num(H.episodes) + ", " + peso(H.expiry) + "."} className={"prio-opt" + (on ? " on" : "")} disabled={!run} onClick={() => set({ planRun: id })}>
-            <span className="po-h"><b>{p.label}</b>{p.recommended && <Chip cls="good">Recommended</Chip>}{on && <Chip cls="flat">Loaded</Chip>}</span>
-            <span className="po-s">{levelLabel(run ? run.level : 0)} service level</span>
-            <span className="po-row"><span className="po-n"><b>{num(p.episodes)}</b> stockouts</span><span className="po-n"><b>{peso(p.expiry)}</b> waste in a year</span><span className="po-n"><b>{run ? peso(run.purchase_php) : "–"}</b> 14 days</span></span>
-          </button>
-        );
-      })}
-      {!keys.includes(cur) && <div className="prio-custom">Custom: {levelLabel(D.opt.service || 0)}</div>}
-    </div>
-  );
-}
+const PRIO_RUN = (key) => key === "bal" ? D.defaultRun : key === "min" ? "min_spoilage" : "max_availability";
 
 // What each service level from 80% to 99% would have changed over the past year, and the switch that loads that level's
 // 14-day plan from the warehouse. A higher level runs out less but wastes more; up to 88% it wastes less than before.
@@ -348,11 +195,8 @@ function ServiceLevelPanel({ set }) {
   const selIdx = Math.max(0, rows.findIndex((r) => r.run.id === previewId));
   const now = rows[selIdx], showOwner = owner && preview === null && D.opt.bt;
   const bt = showOwner ? D.opt.bt : now.bt, lbl = levelLabel(showOwner ? D.opt.service : now.run.level);
-  const base = rows.find((r) => Math.abs(r.run.level - 0.8) < 1e-9) || rows[0];
-  const chg = (x, y) => Math.round(Math.abs(x / y - 1) * 100);
   const within = bt.expiry <= H.expiry;
   const x = rows.map((r) => levelLabel(r.run.level));
-  const dEp = bt.episodes - base.bt.episodes, dEx = bt.expiry - base.bt.expiry;
   const shown = rows.filter((r, k) => k === selIdx || [0.8, 0.84, 0.88, 0.9, 0.94, 0.98, 0.99].some((l) => Math.abs(r.run.level - l) < 1e-9));
   const barCol = (v, k, over) => (k === selIdx && !owner ? "var(--accent)" : over ? "#CC7A2E" : "#6B85C9");
   const firstOver = rows.find((r) => r.bt.expiry > H.expiry);
@@ -380,7 +224,7 @@ function ServiceLevelPanel({ set }) {
       </div>
       <div className="panel c7 whatif">
         <div className="ph"><h2>Service level</h2></div>
-        <label className="wi-l"><b>{lbl}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
+        <label className="wi-l"><b>{lbl}</b>{preview !== null && <small> · Scenario preview</small>}{owner ? <small> · owner priority loaded</small> : null}</label>
         <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
           onChange={(e) => setPreview(rows[+e.target.value].run.id)} aria-label="Service level to preview" />
         {preview != null && <button className="btn pri" onClick={() => { set({ planRun: now.run.id }); setPreview(null); }}>Use {levelLabel(now.run.level)} plan</button>}
@@ -441,55 +285,95 @@ function SupplierRecord() {
   );
 }
 
-function NextOrder({ F }) {
-  const { S, set, goto } = useApp();
-  const { historical } = planDates(), [first, ...rest] = supplierOrders(F);
-  const open = (group) => goto("buy", { btab: "plan", week: group.week, sup: group.supplier.sup, store: "", allrows: false });
+function PolicyComparison({ set }) {
+  const [preview, setPreview] = useState("");
+  const { goto } = useApp();
+  const current = D.planRuns.find((run) => run.id === D.opt.run_id);
+  const label = (run) => PRIORITIES.find((policy) => PRIO_RUN(policy.key) === run?.id)?.label || levelLabel(run?.level || 0);
+  const alternative = D.planRuns.find((run) => String(run.id) === preview && run.id !== current?.id)
+    || D.planRuns.find((run) => run.id === PRIO_RUN("min") && run.id !== current?.id)
+    || D.planRuns.find((run) => run.id !== current?.id);
+  const rows = [[current, "Current order plan"], [alternative, "Scenario preview"]];
   return <div className="workflow">
-    <div className="workflow-grid">
-      <section className="panel workflow-card">
-        <h2>{historical ? "First order in the saved plan" : "Next supplier order"}</h2>
-        {first ? <>
-          <strong>{first.supplier.supname}</strong><OrderSummary group={first} />
-          <p className="note">{first.rows.length} ingredients{lateNote(first.supplier.sup)}. Pack sizes and delivery timing are on the order sheet.</p>
-          <button className="btn pri" onClick={() => open(first)}>View {first.supplier.supname} order sheet</button>
-        </> : <p className="note">No supplier orders in this plan.</p>}
-      </section>
-      <section className="panel workflow-card">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /></div>
-        <p>Weekly benchmark · <strong>{peso(wk(M.budget[S.scen]))}</strong></p>
-        <p className="note">Low, Base and High change the comparison budget. Orders use the selected purchasing policy.</p>
-      </section>
-    </div>
-    {rest.length > 0 && <details className="panel workflow-detail">
-      <summary>Other supplier orders ({rest.length})</summary>
-      <ul className="action-list">{rest.map((g) => <li key={g.supplier.sup + "-" + g.week}>
-        <div><strong>{g.supplier.supname}</strong><span>{dateLabel(g.order)} · {g.packs} packs · {peso(g.cost, 2)}</span><small>First expected arrival {dateLabel(g.arrival)}</small></div>
-        <button className="linkbtn" onClick={() => open(g)}>View {g.supplier.supname} order sheet for {dateLabel(g.order)}</button>
-      </li>)}</ul>
-    </details>}
+    <section className="panel workflow-card">
+      <button className="linkbtn" onClick={() => goto("buy", { btab: "next" })}>Back to order plan</button>
+      {alternative && <label className="workflow-field">Alternative policy
+        <select aria-label="Alternative policy" value={String(alternative.id)} onChange={(e) => setPreview(e.target.value)}>
+          {D.planRuns.filter((run) => run.id !== current?.id && (run.owner || run.id === D.defaultRun || run.id === alternative.id)).map((run) => <option key={run.id} value={String(run.id)}>{label(run)}</option>)}
+        </select>
+      </label>}
+      <div className="tablewrap"><table>
+        <thead><tr><th>Policy</th><th>Modeled shortage episodes</th><th>Estimated expiry cost</th><th>Estimated net cost</th></tr></thead>
+        <tbody>{rows.filter(([run]) => run).map(([run, role]) => {
+          const metrics = run.bt || levelBacktest(run.level);
+          const value = (key, formatter) => metrics?.[key] == null ? "Unavailable" : formatter(metrics[key]);
+          return <tr key={run.id}><th>{label(run)}<small>{role}</small></th>
+            <td>{value("episodes", num)}</td><td>{value("expiry", peso)}</td><td>{value("net_cost", peso)}</td></tr>;
+        })}</tbody>
+      </table></div>
+      {alternative && <button className="btn pri" onClick={() => { set({ planRun: alternative.id, orderWeek: 0, orderSupplier: 0 }); setPreview(""); goto("buy", { btab: "next" }); }}>Use {label(alternative)} policy</button>}
+    </section>
+    <details className="panel workflow-detail"><summary>Advanced comparison</summary>
+      <p className="note">Comparisons replay each policy over the same historical period. A higher service level can trade lower shortage costs for higher expiry costs.</p>
+      <div className="grid forecast-detail"><ServiceLevelPanel set={set} /></div>
+    </details>
+  </div>;
+}
+
+function SupplierOrder({ group }) {
+  const { toast } = useApp();
+  const { historical, todayISO } = planDates();
+  const message = !historical && group.order >= todayISO
+    && supplierMessages(group.rows.map(({ i }) => i), group.week).find((m) => m.sup === group.supplier.sup);
+  return <>
+    <OrderSummary group={group} />
+    <div className="tablewrap"><table>
+      <thead><tr><th>Ingredient</th><th className="n">Packs</th><th className="n">Estimated cost</th></tr></thead>
+      <tbody>{group.rows.map(({ i, p }) => <tr key={i.id}><td>{i.name}</td><td className="n">{p.packs}</td><td className="n">{peso(p.cost, 2)}</td></tr>)}</tbody>
+    </table></div>
+    {message && <button className="btn pri" onClick={() => copyText(message.text, message.walk, toast)}>Copy order</button>}
+  </>;
+}
+
+function NextOrder({ F }) {
+  const { S, set, exp, goto } = useApp();
+  const groups = supplierOrders(F);
+  const first = S.orderWeek ? groups.find((g) => g.week === S.orderWeek && (!S.orderSupplier || g.supplier.sup === S.orderSupplier)) : groups[0];
+  const run = D.planRuns.find((r) => r.id === D.opt.run_id);
+  return <div className="workflow">
+    <section className="panel workflow-card">
+      <div className="ph"><h2>{first ? first.supplier.supname : "Supplier order"}</h2>
+        <button className="linkbtn" onClick={() => goto("buy", { btab: "level" })}>Compare policies</button>
+      </div>
+      {first ? <SupplierOrder group={first} /> : <p className="note">No supplier orders in {S.orderWeek ? "the selected week" : "this plan"}.</p>}
+    </section>
+    {groups.filter((g) => g !== first).map((g) => (
+      <details className="panel workflow-detail" key={g.supplier.sup + "-" + g.week}>
+        <summary>{g.supplier.supname} · {dateLabel(g.order)} · {g.packs} packs</summary>
+        <SupplierOrder group={g} />
+      </details>
+    ))}
+    <details className="panel workflow-detail">
+      <summary>Plan details</summary>
+      <p className="note">Plan {run?.stored_id ?? run?.id} · Generated {planDates().generated}</p>
+      <FourteenDayPlan F={F} S={{ ...S, week: 0 }} set={(patch) => {
+        if (patch.week) goto("buy", { btab: "next", orderWeek: patch.week, orderSupplier: 0 });
+        else set(patch);
+      }} exp={exp} />
+      <PriceList F={F} exp={exp} />
+      <SupplierRecord />
+      {run?.solver_purchase_php != null && <p>Saved solver plan: {run.solver_packs} packs · {peso(run.solver_purchase_php, 2)}. Order sheet: {sum(run.plan.map((p) => p.packs))} packs · {peso(run.purchase_php, 2)}.</p>}
+      <p className="note">The order sheet uses supplier pack sizes and minimum orders. Smaller rounded packs may cover as little as 95% of the solver quantity. Estimated arrival dates use lead times and supplier schedules.</p>
+    </details>
   </div>;
 }
 
 export function BuyPage({ F }) {
-  const { S, set, exp, msgs } = useApp();
+  const { S, set } = useApp();
   const tab = tabOf("buy", S);
-  const run = D.planRuns.find((r) => r.id === D.opt.run_id);
   return <>
     {tab === "next" && <NextOrder F={F} />}
-    {tab === "plan" && <>
-      <OrdersPanel F={F} S={S} set={set} exp={exp} msgs={msgs} />
-      <details className="panel workflow-detail">
-        <summary>Pack rounding and solver totals</summary>
-        {run?.solver_purchase_php != null && <p>Saved solver plan (all ingredients): {run.solver_packs} packs ? {peso(run.solver_purchase_php, 2)}. Order sheet (all ingredients): {sum(run.plan.map((p) => p.packs))} packs ? {peso(run.purchase_php, 2)}.</p>}
-        <p className="note">The order sheet uses supplier pack sizes and minimum orders. Smaller rounded packs may cover as little as 95% of the solver's quantity. Arrival dates are estimated from lead time and delivery schedules.</p>
-      </details>
-    </>}
     {tab === "prep" && <PrepTable F={F} />}
-    {tab === "level" && <>
-      <p className="note">Balanced is the default because the study prioritizes fewer shortages and lower expiry than historical ordering. Higher service levels can reduce estimated net cost while increasing expiry.</p>
-      <PrioritySwitch set={set} />
-      <div className="grid canvas"><ServiceLevelPanel set={set} /></div>
-    </>}
+    {tab === "level" && <PolicyComparison set={set} />}
   </>;
 }

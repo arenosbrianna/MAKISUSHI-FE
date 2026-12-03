@@ -67,13 +67,13 @@ export function RiskPanels({ F }) {
           <div className="banner warn"><span><b>{sel.name}</b> · Projected shortage of <b>{qty(out.path.short[out.covered], sel.uom)}</b> on <b>{dateLabel(D.fdates[out.covered])}</b>.
             {" "}Usable stock {qty(out.path.usable[out.covered], sel.uom)} against {qty(out.path.use[out.covered], sel.uom)} of expected use.
             {out.path.waste[out.covered] > 0 && ` ${qty(out.path.waste[out.covered], sel.uom)} expires before use.`}
-            {out.firstArr && ` First planned delivery ${dateLabel(out.firstArr[3])}.`}
+            {out.firstArr ? ` Next expected delivery ${dateLabel(out.firstArr[3])}.` : " No delivery is scheduled."}
             {S.wi !== 1 ? " Stress-test result at the selected demand level." : historical ? " See the dated prep list for the first forecast day." : " Verify usable stock before arranging a top-up."}
           </span></div>
         ) : out.runOut >= 0 ? (
           <div className="banner good"><span><b>{sel.name}</b> · The saved deliveries cover forecast use. Without them, a shortage would start on {dateLabel(D.fdates[out.runOut])}.</span></div>
         ) : (
-          <div className="banner good"><span><b>{sel.name}</b> · No shortage projected through {dateLabel(D.fdates[nD - 1])}.</span></div>
+          <div className="banner good"><span><b>{sel.name}</b> · No shortage projected through {dateLabel(D.fdates[nD - 1])}. {out.firstArr ? `Next expected delivery ${dateLabel(out.firstArr[3])}.` : "No delivery is scheduled."}</span></div>
         )}
         {/* one column a day: the stock left at the end of the day with the planned orders; the text above a column is the delivery
             that arrives that day, or the amount that is short. Blue: enough; amber: below the order level; red text: not covered. */}
@@ -96,21 +96,24 @@ export function RiskPanels({ F }) {
       <div className="panel c8">
         <div className="ph"><h2>Projected stock by date</h2><Info t="Stock left at the end of each day if the plan is followed: yesterday's stock, minus forecast use, plus deliveries. Oldest batches are used first." /></div>
         <div className="risk-ctl">
-          <label>Ingredient to simulate
-            <select id="selIng" aria-label="Ingredient to simulate" value={sel ? sel.id : ""} onChange={(e) => set({ sel: +e.target.value })}>
+          <label>Ingredient
+            <select id="selIng" aria-label="Ingredient" value={sel ? sel.id : ""} onChange={(e) => set({ sel: +e.target.value })}>
               {F.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
           </label>
+        </div>
+        {outlook}
+      </div>
+      {sel && <details className="panel workflow-detail"><summary>Simulate demand</summary>
           <div className="wi-group">
             <span className="t-flat">Use vs forecast · saved orders held constant</span> <Info t="Redraws the stock if use is lower or higher than forecast, with the same orders. −20%: a slow week. +20%: a busy week. +40%: an unusual rush." />
             <div className="seg" id="wiseg">
               {options.map(([v, l]) => <button key={v} data-wi={v} aria-pressed={S.wi === v} onClick={() => set({ wi: v })}>{l}</button>)}
             </div>
           </div>
-        </div>
-        {outlook}
-      </div>
-      {sel ? <WeekTable sel={sel} /> : <div className="panel c4 empty">Pick an ingredient.</div>}
+
+        <WeekTable sel={sel} />
+      </details>}
     </>
   );
 }

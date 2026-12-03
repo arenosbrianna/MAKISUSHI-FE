@@ -18,10 +18,20 @@ async function runById(id) {
 // the saved rows of every run, with the week number each belongs to
 export async function readTracking() {
   const { rows } = await pool.query(
-    `select o.opt_run_id, o.ingredient_id, o.week_start, o.implemented, o.actual_order_qty, o.actual_waste_qty, o.actual_stockout_days, o.recorded_at
-     from dw.fact_recommendation_outcome o order by o.week_start desc, o.ingredient_id`);
+    `select o.opt_run_id, o.ingredient_id, o.week_start, o.implemented, o.actual_order_qty, o.actual_waste_qty,
+            o.actual_stockout_days, o.recorded_at, p.packs as planned_packs, p.order_qty as planned_qty,
+            i.ingredient_name, i.base_uom, s.supplier_name
+     from dw.fact_recommendation_outcome o
+     left join dw.ingredient_optimization_run r on r.opt_run_id = o.opt_run_id
+     left join dw.fact_ingredient_replenishment_plan p on p.opt_run_id = o.opt_run_id
+       and p.ingredient_id = o.ingredient_id and o.week_start = r.plan_start + (p.week_no - 1)::int * 7
+     left join dw.dim_ingredient i on i.ingredient_id = o.ingredient_id
+     left join dw.dim_supplier s on s.supplier_id = p.supplier_id
+     order by o.week_start desc, o.ingredient_id`);
   return {
     rows: rows.map((r) => ({
+      ingredient_name: r.ingredient_name, supplier_name: r.supplier_name, unit: r.base_uom,
+      planned_packs: r.planned_packs, planned_qty: r.planned_qty,
       opt_run_id: Number(r.opt_run_id), ingredient_id: r.ingredient_id, week_start: r.week_start, implemented: r.implemented,
       actual_order_qty: r.actual_order_qty === null ? null : +r.actual_order_qty,
       actual_waste_qty: r.actual_waste_qty === null ? null : +r.actual_waste_qty,

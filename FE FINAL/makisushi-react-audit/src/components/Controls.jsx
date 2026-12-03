@@ -1,6 +1,6 @@
 // Slicers (Power BI style): one slim row of drop-downs across the top of the page. Only the filters that change something on the page
 // (and tab) that is open are shown, and the ingredient list only offers the ingredients the other filters leave.
-import { D, N, ING, MONTHS, dateOf, D0 } from "../lib/model.js";
+import { D, N, ING, BYID, MONTHS, dateOf, D0 } from "../lib/model.js";
 import { useApp } from "../AppContext.js";
 import { SHORT_RANGE as SHORTS, rangeChoices, tabOf, chanName } from "../lib/constants.js";
 
@@ -14,15 +14,14 @@ export function filtersFor(S) {
     case "today": return none;
     case "reports": return { period: ["sales", "waste", "use"].includes(S.report) };
     case "track": return none;
-    case "sales": return tab === "overview" || tab === "products"
+    case "sales": return tab === "overview"
       ? { period: true, menuCategory: true, channel: true }
       : { period: true, storage: true, supplier: true, ingredient: true };
     case "waste": return { period: true, storage: true, supplier: true, ingredient: true };
-    case "inv": return { period: tab === "outs", storage: true, supplier: true, ingredient: tab !== "risk" };
-    case "pred": return tab === "weather" ? { weatherYear: true } : { storage: true, supplier: true, ingredient: true };
+    case "inv": return tab === "risk" ? none : { period: tab === "outs", storage: true, supplier: true, ingredient: true };
+    case "pred": return tab === "weather" ? { weatherYear: true } : tab === "year" ? { ingredient: true } : { forecastIngredient: true };
     case "buy":
-      if (tab === "level" || tab === "next") return none;
-      return { storage: true, supplier: true };
+      return tab === "prep" ? { storage: true, supplier: true } : none;
     default: return none;
   }
 }
@@ -89,6 +88,16 @@ export function Controls() {
           {D.chans.map((c) => <option key={c} value={c}>{chanName(c)}</option>)}
         </select>
       ))}
+      {use.ingredient && slicer("Ingredient", (
+        <select id="f-ing" aria-label="Ingredient" value={S.ing || ""} onChange={(e) => set({ ing: +e.target.value || 0, sel: +e.target.value || 0 })}>
+          <option value="">All ({ingredients.length})</option>
+          {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+        </select>
+      ))}
+      {(use.storage || use.supplier) && (
+        <details className="extra-filters">
+          <summary>More filters</summary>
+          <div className="workflow-field">
       {use.storage && slicer("Storage", (
         <select id="f-store" aria-label="Storage" value={S.store || ""} onChange={(e) => keepIng({ store: e.target.value })}>
           <option value="">Chilled and frozen</option>
@@ -102,13 +111,29 @@ export function Controls() {
           {suppliers.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
       ))}
-      {use.ingredient && slicer("Ingredient", (
-        <select id="f-ing" aria-label="Ingredient" value={S.ing || ""} onChange={(e) => set({ ing: +e.target.value || 0, sel: +e.target.value || 0 })}>
-          <option value="">All ({ingredients.length})</option>
-          {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-        </select>
-      ))}
+          </div>
+        </details>
+      )}
       {changed && <button className="reset" id="reset" type="button" onClick={() => set({ ...RESET })}>Clear filters</button>}
     </>
   );
+}
+
+
+export function ActiveFilters({ period }) {
+  const { S, set } = useApp();
+  const use = filtersFor(S);
+  const chips = [
+    [use.period && (S.year || S.range !== RESET.range) && period, { year: null, month: "", range: RESET.range }],
+    [(use.ingredient || use.forecastIngredient) && BYID[S.ing]?.name, { ing: 0, sel: 0 }],
+    [use.supplier && S.sup && ING.find((i) => i.sup === S.sup)?.supname, { sup: 0 }],
+    [use.storage && S.store, { store: "" }],
+    [use.menuCategory && S.cat, { cat: "" }],
+    [use.channel && S.chan && chanName(S.chan), { chan: "" }],
+    [use.weatherYear && S.wyear, { wyear: "" }],
+  ].filter(([label]) => label);
+  return chips.length ? <div className="scope-chips" aria-label="Active filters">
+    {chips.map(([label, patch]) => <button type="button" className="chip flat" key={Object.keys(patch)[0]}
+      aria-label={`Remove filter ${label}`} onClick={() => set(patch)}>{label} ×</button>)}
+  </div> : null;
 }

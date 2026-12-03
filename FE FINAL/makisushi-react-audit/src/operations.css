@@ -36,7 +36,6 @@
 
 .forecast-detail { gap: 10px; }
 .forecast-detail .cwrap { min-height: 195px; }
-.login-support { margin: 12px 0 0; color: #475569; font-size: .8rem; }
 @media print {
   body.printmode { background: white; }
   #printarea table { width: 100%; table-layout: auto; font-size: 9px; }
@@ -44,3 +43,20 @@
   #printarea tr, #printarea .rep-chart { break-inside: avoid; }
   #printarea td, #printarea th { position: static; white-space: normal; padding: 4px; overflow-wrap: anywhere; }
 }
+
+.workflow-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 8px; }
+.workflow-field select, .workflow-field input { max-width: min(100%, 320px); }
+.prep-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.prep-groups section { padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+.prep-groups h3 small { color: var(--muted); }
+.prep-row { border-top: 1px solid var(--line); }
+.prep-row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 9px 0; cursor: pointer; }
+.prep-row summary small { color: var(--muted); }
+.prep-row[open] summary { color: var(--accent); }
+.workflow-card .tablewrap { margin-block: 8px; }
+@media (max-width: 750px) { .prep-groups { grid-template-columns: minmax(0, 1fr); } }
+
+.scope-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.scope-chips button { border: 1px solid var(--line); cursor: pointer; text-transform: none; }
+.extra-filters { align-self: center; }
+.extra-filters summary { cursor: pointer; font-weight: 650; }

@@ -15,7 +15,7 @@ function periodText(S) {
 import { planDates } from "./lib/operations.js";
 import { downloadCsv } from "./lib/actions.js";
 import { TipLayer } from "./components/ui.jsx";
-import { Controls, filtersFor } from "./components/Controls.jsx";
+import { ActiveFilters, Controls, filtersFor } from "./components/Controls.jsx";
 import { SalesPage } from "./pages/SalesPage.jsx";
 import { WastePage } from "./pages/WastePage.jsx";
 import { InvPage } from "./pages/InvPage.jsx";
@@ -54,7 +54,7 @@ const initialState = () => ({
   showHelp: false, allrows: false, invAll: false, heat: "all", ptab: "forecast", lr: 12, planRun: null,
   wi: 1, week: 0, grain: "", range: 90, cat: "", chan: "", mixBy: "cat", agg: "year", ing: 0, sup: 0,
   store: "", scen: "Base", sel: 0,
-  stab: "overview", ttab: "w1", itab: "monitor", wtab: "where", btab: "next",
+  stab: "overview", ttab: "", itab: "monitor", wtab: "where", btab: "next",
   page: initialPage(),
 });
 
@@ -72,7 +72,6 @@ export default function App() {
   const up = null;   // data comes from the daily upload form (n8n), not from this page
   const [toastMsg, setToastMsg] = useState(null);
   const exp = useRef({});
-  const msgs = useRef({});
   const toastTimer = useRef(null);
 
   // load the dashboard data from the server (which reads Supabase), once the user has signed in
@@ -116,7 +115,7 @@ export default function App() {
   }, []);
   const openLink = ([page, tab]) => {
     const key = SUBTABS[page]?.key;
-    goto(page, { ...(key ? { [key]: tab } : {}), ...(page === "buy" && tab === "plan" ? { week: 0, sup: 0, store: "" } : {}) });
+    goto(page, { ...(key ? { [key]: page === "track" ? "" : tab } : {}), ...(page === "buy" && tab === "next" ? { orderWeek: 0, orderSupplier: 0 } : {}) });
   };
 
   // sign out: forget the sign-in and show the login page; the next sign-in loads the data again
@@ -132,7 +131,7 @@ export default function App() {
     if (rows) downloadCsv("makisushi_" + name + ".csv", rows, toast);
   };
 
-  const ctx = useMemo(() => ({ S, set, exp, msgs, goto, toast, up, openUpload: () => {}, removeUpload: () => {} }), [S, set, goto, toast, up]);
+  const ctx = useMemo(() => ({ S, set, exp, goto, toast, up, openUpload: () => {}, removeUpload: () => {} }), [S, set, goto, toast, up]);
 
   if (!signedIn) {
     return <LoginPage onSignIn={() => { rememberSignIn(); setSignedIn(true); }} />;
@@ -157,13 +156,21 @@ export default function App() {
   const dates = planDates();
   const stale = dates.snapshotStale;
   const activeTab = tabOf(S.page, S);
-  const destination = DESTINATIONS.find(([, , links]) => links.some(([page, tab]) => S.page === page && (S.page !== "pred" || activeTab === tab)));
+  const destination = DESTINATIONS.find(([, , links]) => links.some(([page, tab]) =>
+    S.page === page && (S.page !== "pred" || activeTab === tab)
+  ));
+  const activeLink = { inv: ["risk", "status"].includes(activeTab) ? "monitor" : activeTab,
+    buy: activeTab === "level" ? "next" : activeTab, track: "w1" }[S.page] || activeTab;
   const links = destination[2];
-  const showPlanStatus = ["buy", "track", "inv", "pred"].includes(S.page);
+  const showPlanStatus = ["buy", "track"].includes(S.page) || (S.page === "inv" && activeTab !== "outs") || (S.page === "pred" && activeTab === "forecast");
   const showPeriod = PERIOD_PAGES.has(S.page) && filters.period;
   const dataPill = `Data as of ${fdAsOf(LAST)}`;
   const UPLOAD_FORM = "https://proficient-mouse.pikapod.net/form/makisushi-upload-7h3k9q";
-  const h = HEADS[S.page];
+  const headings = { next: "Order plan", prep: "Daily prep", level: "Compare policies",
+    monitor: "Exceptions", risk: "Stock risk", status: "Stock inventory", outs: "Stockout history",
+    where: "Waste summary", when: "Waste log", forecast: "14-day forecast", year: "Monthly outlook",
+    weather: "Demand patterns", overview: "Sales", time: "Ingredient use" };
+  const title = headings[activeTab] || HEADS[S.page][0];
 
   let body;
   if (S.page === "sales") body = <SalesPage F={F} />;
@@ -210,16 +217,17 @@ export default function App() {
           <div className="pbi-main">
           {links.length > 1 && <nav className="section-tabs noprint" aria-label={destination[0] + " views"}>
             {links.map(([page, tab, label]) => <button key={page + tab}
-              aria-current={S.page === page && (!tab || page === "track" || tabOf(page, S) === tab) ? "true" : undefined}
+              aria-current={S.page === page && (!tab || activeLink === tab) ? "true" : undefined}
               onClick={() => openLink([page, tab])}>{label}</button>)}
           </nav>}
-          {Object.values(filters).some(Boolean) && <div className="pbi-slicers noprint" id="filters" aria-label="Filters"><Controls /></div>}
+          {Object.entries(filters).some(([key, enabled]) => enabled && key !== "forecastIngredient") && <div className="pbi-slicers noprint" id="filters" aria-label="Filters"><Controls /></div>}
           <main className="pbi-page" id="main">
             <div className="pagehead">
-              <h1>{h[0]}</h1>
-              {showPeriod && <span className="pagewin">{periodText(S)}</span>}
+              <h1>{title}</h1>
+              {showPeriod && S.range === 90 && !S.year && <span className="pagewin">{periodText(S)}</span>}
+              <ActiveFilters period={filters.period ? periodText(S) : ""} />
             </div>
-            <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
+            <div className="print-title">Makisushi Japanese Restaurant · {title} · {dataPill}</div>
             {showPlanStatus && <div className={"plan-status" + (dates.historical ? " historical" : "")}>
               <strong>{dates.label}</strong><span>{dates.scope}</span>
               {dates.historical && <span>Verify stock on hand and load an up-to-date plan before placing orders or preparing food.</span>}

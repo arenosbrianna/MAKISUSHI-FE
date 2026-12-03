@@ -1,5 +1,5 @@
-import { D, LAST, series, dishUnits, isMarketBuy, forecastUse, stockPath } from "../lib/model.js";
-import { peso, qty, sum } from "../lib/format.js";
+import { D, LAST, fd, series, dishUnits, isMarketBuy, forecastUse, stockPath } from "../lib/model.js";
+import { peso, qty } from "../lib/format.js";
 import { dateLabel, planDates } from "../lib/operations.js";
 import { cleanName } from "../lib/upload.js";
 
@@ -20,11 +20,12 @@ export function prepRows(F) {
     const fresh = isMarketBuy(i.id);
     const buyNeed = fresh ? (path.mkt[0] || 0) : (path.short[0] || 0);
     const packs = buyNeed > 1e-6 && i.pack > 0 ? Math.max(i.minpacks || 1, Math.ceil(buyNeed / i.pack - 1e-9)) : 0;
-    const dish = (D.dishes[i.id] || []).filter((d) => recent.get(d.id) > 0)
-      .sort((a, b) => recent.get(b.id) * b.q - recent.get(a.id) * a.q)[0];
+    const dishes = (D.dishes[i.id] || []).filter((d) => recent.get(d.id) > 0)
+      .sort((a, b) => recent.get(b.id) * b.q - recent.get(a.id) * a.q).map((d) => cleanName(d.name));
+    const firstExpiry = path.expired.slice(0, 3).flat().sort((a, b) => a.exp - b.exp)[0];
     return { i, total, dishNeed, staff, on, usable, arrival: path.del[0] || 0,
       expired: path.waste[0] || 0, short: buyNeed > 1e-6, packs, buyNeed,
-      buyQty: packs * i.pack, buyCost: packs * i.pack * i.cost, dish: dish && cleanName(dish.name) };
+      buyQty: packs * i.pack, buyCost: packs * i.pack * i.cost, dish: dishes[0], dishes, firstExpiry };
   }).filter((r) => r.total > 0).sort((a, b) => Number(b.short) - Number(a.short) || b.total * b.i.cost - a.total * a.i.cost);
 }
 
@@ -36,27 +37,38 @@ export function prepAction(r, historical) {
 
 export function PrepTable({ F }) {
   const rows = prepRows(F), demandDate = D.fdates[0], dates = planDates();
-  const historical = dates.historical || demandDate < dates.todayISO;
+  const expiry = rows.filter((row) => row.firstExpiry && row.dishes.length);
+  const groups = [
+    ["Buy", rows.filter((row) => row.short)],
+    ["Thaw", rows.filter((row) => !row.short && row.i.store === "frozen")],
+    ["Prep", rows.filter((row) => !row.short && row.i.store !== "frozen")],
+  ];
   return <section className="panel workflow-card">
-    <h2>Prep for {dateLabel(demandDate)}</h2>
-    <p className="note">Usable stock subtracts batches that expire before the forecast date and includes deliveries planned for that date. Confirm the delivery and allow enough time to thaw frozen items before service.</p>
-    <div className="tablewrap">
-      <table>
-        <thead><tr><th>Ingredient</th><th>Forecast need</th><th>Snapshot stock</th><th>Available on {dateLabel(demandDate)}</th><th>Action by {dateLabel(demandDate)}</th><th>Main dish</th></tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.i.id}>
-          <td><strong>{r.i.name}</strong></td>
-          <td>{qty(r.total, r.i.uom)}{r.staff > 0 && <small>{qty(r.staff, r.i.uom)} for staff meals</small>}</td>
-          <td>{qty(r.on, r.i.uom)}</td>
-          <td>{qty(r.usable, r.i.uom)}
-            {r.expired > 0 && <small>{qty(r.expired, r.i.uom)} expires before use</small>}
-            {r.arrival > 0 && <small>{qty(r.arrival, r.i.uom)} expected arrival</small>}
-          </td>
-          <td><strong>{prepAction(r, historical)}</strong> {qty(r.short ? r.buyNeed : r.total, r.i.uom)}
-            {r.short && r.packs > 0 && <small>{r.packs} {r.packs === 1 ? "pack" : "packs"} · {peso(r.buyCost, 2)}</small>}</td>
-          <td>{r.dish || "—"}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
-    {!rows.length && <p className="note">No ingredient use forecast for this date.</p>}
+    <h2>Checklist for {dateLabel(demandDate)}</h2>
+    {!dates.historical && demandDate < dates.todayISO && <p className="note">Historical prep date. Verify the current stock and plan before preparing food.</p>}
+    {expiry.length > 0 && <details className="workflow-detail">
+      <summary>Review dishes for near-expiry stock</summary>
+      <p className="note">Review the batch label and available stock before preparing these dishes.</p>
+      <ul>{expiry.map(({ i, firstExpiry, dishes }) => <li key={i.id}>
+        <strong>{i.name}</strong> · {fd(firstExpiry.exp, true)} · {dishes.slice(0, 5).join(", ")}
+      </li>)}</ul>
+    </details>}
+    <div className="prep-groups">{groups.map(([label, items]) => <section key={label}>
+      <h3>{label} <small>{items.length}</small></h3>
+      {items.length ? items.map((r) => <details key={r.i.id} className="prep-row">
+        <summary><strong>{r.i.name}</strong><span>{qty(r.short ? r.buyNeed : r.total, r.i.uom)}</span><small>By {dateLabel(demandDate)}</small></summary>
+        <dl className="action-facts">
+          <div><dt>Forecast need</dt><dd>{qty(r.total, r.i.uom)}</dd></div>
+          <div><dt>Snapshot stock</dt><dd>{qty(r.on, r.i.uom)}</dd></div>
+          <div><dt>Usable stock</dt><dd>{qty(r.usable, r.i.uom)}</dd></div>
+          <div><dt>Expires before use</dt><dd>{qty(r.expired, r.i.uom)}</dd></div>
+          <div><dt>Planned arrival</dt><dd>{qty(r.arrival, r.i.uom)}</dd></div>
+          <div><dt>Staff meals / other use</dt><dd>{qty(r.staff, r.i.uom)}</dd></div>
+          {r.dish && <div><dt>Main dish</dt><dd>{r.dish}</dd></div>}
+          {r.short && r.packs > 0 && <div><dt>Whole packs to cover the shortfall</dt><dd>{r.packs} · {peso(r.buyCost, 2)}</dd></div>}
+        </dl>
+        <p className="note">Usable stock includes planned arrivals and excludes expired batches. The buy quantity covers the gap between usable stock and forecast need.</p>
+      </details>) : <p className="note">No items.</p>}
+    </section>)}</div>
   </section>;
 }

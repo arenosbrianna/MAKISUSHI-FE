@@ -22,7 +22,7 @@ export function ExceptionList({ rows }) {
         </div>
         <button className="linkbtn" onClick={() => goto("inv", type === "Projected expiry"
           ? { itab: "status", ing: i.id, invAll: true, store: "", sup: 0 }
-          : { itab: "risk", sel: i.id, wi: 1 })}>View {i.name} {type === "Projected expiry" ? "stock" : "forecast"}</button>
+          : { itab: "risk", sel: i.id, wi: 1 })}>Review {i.name} {type === "Projected expiry" ? "expiry" : "shortage"}</button>
       </li>
     ))}
   </ul> : <p className="note">No projected shortages or expiry in the plan window.</p>;
@@ -32,7 +32,7 @@ export function TodayPage({ F }) {
   const { goto } = useApp();
   const dates = planDates();
   const exceptions = inventoryExceptions(F), order = supplierOrders(F)[0];
-  const start = Math.max(0, LAST - 27), ids = new Set(F.map((i) => i.id));
+  const start = Math.max(0, LAST - 6), ids = new Set(F.map((i) => i.id));
   const events = stockoutSplit(ids, start, LAST);
   const waste = sum(wasteIn(ids, start, LAST).map((r) => r[2]));
   const spend = purchaseValue([...ids], start, LAST) * 7 / (LAST - start + 1);
@@ -43,20 +43,20 @@ export function TodayPage({ F }) {
     </section>
     <div className="workflow-grid">
       <section className="panel workflow-card">
-        <h2>Priority exceptions</h2>
+        <h2>Needs action</h2>
         <ExceptionList rows={exceptions.slice(0, 3)} />
-        {exceptions.length > 3 && <button className="linkbtn" onClick={() => goto("inv", { itab: "monitor" })}>See all {exceptions.length} exceptions</button>}
+        {exceptions.length > 0 && <button className="linkbtn" onClick={() => goto("inv", { itab: "monitor" })}>View all exceptions</button>}
       </section>
       <section className="panel workflow-card">
         <h2>{dates.historical ? "First order in the saved plan" : "Next supplier order"}</h2>
         {order ? <><strong>{order.supplier.supname}</strong><OrderSummary group={order} /></> : <p className="note">No supplier orders in this plan.</p>}
-        <button className="btn pri" onClick={() => goto("buy", { btab: "next" })}>View purchase plan</button>
+        {order && <button className="btn pri" onClick={() => goto("buy", { btab: "next", orderWeek: order.week, orderSupplier: order.supplier.sup })}>Open order</button>}
       </section>
     </div>
     <details className="panel workflow-detail">
       <summary>Weekly summary · {fd(start, true)} to {fd(LAST, true)}</summary>
       <dl className="action-facts">
-        <div><dt>Recorded stockout outcomes</dt><dd>{events.em} emergency buys ? {events.lost} lost sales</dd></div>
+        <div><dt>Recorded stockout outcomes</dt><dd>{events.em} emergency buys · {events.lost} lost sales</dd></div>
         <div><dt>Waste cost</dt><dd>{peso(waste)}</dd></div>
         <div><dt>Average weekly spend</dt><dd>{peso(spend)} of {peso(wk(M.budget.Base))}</dd></div>
       </dl>
