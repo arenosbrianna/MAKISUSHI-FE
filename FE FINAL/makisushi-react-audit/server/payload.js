@@ -70,12 +70,13 @@ async function buildFromSnapshot() {
   // ---- daily inventory series: use (consumed), close (closing stock), rec (received, incl. emergency buys),
   //      off (use outside the menu: staff meals and other off-POS use, part of use) ----
   const series = {};
-  for (const id of ids) series[id] = { use: new Array(N).fill(0), close: new Array(N).fill(0), rec: new Array(N).fill(0), off: new Array(N).fill(0) };
+  for (const id of ids) series[id] = { use: new Array(N).fill(0), close: new Array(N).fill(0), rec: new Array(N).fill(0), off: new Array(N).fill(0), observed: new Array(N).fill(0) };
   for (const r of await q(`select ingredient_id, snapshot_date, qty_consumed, closing_qty, qty_received, qty_emergency, qty_off_pos_use
                            from dw.fact_inventory_snapshot where ingredient_id = any($1::int[])`, [ids])) {
     const s = series[r.ingredient_id], i = dayIdx(r.snapshot_date);
     s.use[i] = round(+r.qty_consumed); s.close[i] = round(+r.closing_qty); s.rec[i] = round(+r.qty_received + +r.qty_emergency);
     s.off[i] = round(+r.qty_off_pos_use || 0);
+    s.observed[i] = 1;
   }
 
   // ---- batches on hand in the last 30 days: [day, ingredient, qty, received day, expiry day] ----

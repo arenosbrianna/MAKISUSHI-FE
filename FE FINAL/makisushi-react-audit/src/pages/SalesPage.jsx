@@ -174,8 +174,6 @@ export function SalesPage({ F }) {
       <div className="pb-head">
         <Kpis>
           <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} onGo={goto} />
-          <Kpi label="Order lines" value={num(lines)} delta={hasPrev ? deltaEl(lines, linesP, num, false) : ""}
-            info="One line per dish on a receipt. The sales export has no receipt number, so lines are counted." onGo={goto} />
           <Kpi label="Average per order line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
             info="Net sales per order line, not per receipt." onGo={goto} />
           <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""} onGo={goto} />

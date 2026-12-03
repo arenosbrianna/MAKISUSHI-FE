@@ -2,10 +2,10 @@
 // ordered; once the week is over the waste and stockout days are read from the records. Saved to
 // dw.fact_recommendation_outcome through the server (the page itself never talks to the database).
 import { useCallback, useEffect, useState } from "react";
-import { D, M, LAST, BYID, idxOf, fiso, dateOf } from "../lib/model.js";
-import { peso, num, pct, qty, sum, packQty } from "../lib/format.js";
-import { Kpi, Kpis, Chip, Info, TabBar, NoteTip } from "../components/ui.jsx";
-import { Donut, StackCols } from "../components/Charts.jsx";
+import { D, M, LAST, BYID, idxOf, fiso, fd, dateOf, soIn, wasteIn } from "../lib/model.js";
+import { peso, kpeso, num, pct, qty, sum, packQty } from "../lib/format.js";
+import { Kpi, Kpis, Chip, Info, TabBar, NoteTip, Legend } from "../components/ui.jsx";
+import { ComboChart, Donut } from "../components/Charts.jsx";
 import { useApp } from "../AppContext.js";
 import { readDone } from "./BuyPage.jsx";
 
@@ -28,6 +28,58 @@ function fromRecords(line) {
   const waste = sum(D.waste.filter((x) => x[1] === id && x[0] >= a && x[0] <= b).map((x) => x[3]));
   const days = new Set(D.so.filter((x) => x[1] === id && x[0] >= a && x[0] <= b).map((x) => x[0])).size;
   return { waste: Math.round(waste * 100) / 100, days: Math.min(7, days) };
+}
+
+// Group followed decisions by week so each ingredient is counted once even if it was
+// recorded against several versions of the plan. Both weeks use the same ingredients.
+function followedOutcomes(records) {
+  const byWeek = new Map();
+  for (const record of records) {
+    if (!record.implemented) continue;
+    const start = idxOf(record.week_start), end = start + 6;
+    if (start < 7 || end > LAST) continue;
+    const observations = D.series[record.ingredient_id]?.observed;
+    if (!observations || observations.length <= end || !observations.slice(start - 7, end + 1).every(Boolean)) continue;
+    if (!byWeek.has(start)) byWeek.set(start, new Set());
+    byWeek.get(start).add(record.ingredient_id);
+  }
+  const measure = (ids, start) => ({
+    days: new Set(soIn(ids, start, start + 6).map(([day, ingredient]) => `${day}/${ingredient}`)).size,
+    cost: sum(wasteIn(ids, start, start + 6).map((event) => event[2])),
+  });
+  return [...byWeek.entries()].sort(([a], [b]) => a - b).map(([start, ids]) => ({
+    start, ingredients: ids.size, before: measure(ids, start - 7), during: measure(ids, start),
+  }));
+}
+
+function FollowedOutcomes({ records }) {
+  const [metric, setMetric] = useState("days");
+  const weeks = followedOutcomes(records);
+  const isWaste = metric === "cost", fmt = isWaste ? (value) => peso(value, 2) : num;
+  const chartLabel = isWaste ? "Recorded waste cost" : "Recorded stockout days across ingredients";
+  const axis = isWaste ? (value) => value >= 1000 ? kpeso(value) : peso(value) : num;
+  const bars = [
+    { name: "Previous week", color: "#64748B", vals: weeks.map((w) => w.before[metric]), fmt },
+    { name: "Plan week", color: "var(--accent)", vals: weeks.map((w) => w.during[metric]), fmt },
+  ];
+  const count = sum(weeks.map((w) => w.ingredients));
+  return <section className="panel" style={{ flex: "none", marginBottom: 12 }}>
+    <div className="ph" style={{ flexWrap: "wrap", gap: 8 }}>
+      <h2 style={{ flex: "1 1 280px" }}>Recorded outcomes after following recommendations</h2>
+      {weeks.length > 0 && <div className="seg" aria-label="Outcome measure" role="group">
+        <button aria-pressed={!isWaste} onClick={() => setMetric("days")}>Stockout days</button>
+        <button aria-pressed={isWaste} onClick={() => setMetric("cost")}>Waste cost</button>
+      </div>}
+    </div>
+    {weeks.length ? <>
+      <p className="note">{chartLabel} for the same ingredients in the plan week and the previous week. {count === 1 ? "One ingredient has complete records for both weeks."
+        : `Includes ${count} matched ingredient comparisons across ${weeks.length} plan ${weeks.length === 1 ? "week" : "weeks"}.`}</p>
+      <ComboChart x={weeks.map((week) => fd(week.start, true))} bars={bars} h={190} yfmt={axis} />
+      <Legend items={bars.map((bar) => [bar.name + " · " + fmt(sum(bar.vals)), bar.color])} />
+    </> : <p className="note">{records.some((row) => row.implemented)
+      ? `The chart appears when the plan week and the previous week both have complete inventory records. Inventory data through ${fd(LAST, true)}.`
+      : "Save a recommendation as followed to track its outcomes once the plan week is complete."}</p>}
+  </section>;
 }
 
 export function TrackPage() {
@@ -168,6 +220,7 @@ export function TrackPage() {
         </Kpis>
         <TabBar id="ttabs" list={[...weeks.map((w) => ["w" + w, (w === 1 ? "This week" : "Next week") + " · " + fiso(lines.find((l) => l.p.week === w).ws)]), ["hist", "History"]]} value={ttab} onChange={(v) => set({ ttab: v })} />
       </div>
+      <FollowedOutcomes records={data.rows} />
       <div className="grid canvas" style={ttab === "hist" ? { gridTemplateRows: "minmax(0, 1fr)" } : undefined}>
         {weeks.filter((w) => ttab === "w" + w).map((wkNo) => {
           const rows = lines.filter((l) => l.p.week === wkNo);

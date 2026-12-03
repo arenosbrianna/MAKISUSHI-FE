@@ -43,10 +43,10 @@ export function Icon({ name, size = 20 }) {
 // each card's own icon (by its exact name); the word rules below are the fallback
 const KPI_ICONS = {
   "Ran out": "alert", "Demand served": "check", "Waste": "waste", "Ingredient cost": "percent", "Weekly spend": "coins",
-  "Net sales": "coins", "Order lines": "list", "Average per order line": "tag", "Items sold": "bag", "Year-over-year growth": "trendup",
+  "Net sales": "coins", "Average per order line": "tag", "Items sold": "bag", "Year-over-year growth": "trendup",
   "Used in period": "box", "Last 7 days": "clock", "Staff meals": "user", "Busiest day": "calendar",
-  "Next 7 days": "calendar", "Hard to forecast": "alert", "Forecast error": "target", "Next month": "calendar", "Next 3 months": "pred", "Next 12 months": "trendup",
-  "Spoilage · Expiry": "clock", "Share of purchases": "percent", "Biggest loss": "fire",
+  "Next 7 days": "calendar", "Hard to forecast": "alert", "Forecast error": "target",
+  "Spoilage · Expiry": "clock", "Waste cost as % of purchase value": "percent", "Biggest loss": "fire",
   "Stock on hand": "box", "Days on hand": "calendar", "Stock turnover": "repeat", "Cost of running out": "coins",
   "Stockouts": "alert", "Emergency buys": "cart", "Lost sales": "ban",
   "To thaw or prep": "snow", "To buy today": "cart", "Dishes to promote": "tag",

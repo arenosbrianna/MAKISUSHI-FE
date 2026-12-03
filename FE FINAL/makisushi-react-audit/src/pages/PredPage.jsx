@@ -259,17 +259,20 @@ function YearAhead({ F, S, set, tabbar }) {
   return (
     <>
       <div className="pb-head">
+        <p className="metric-explanation">{single
+          ? `Monthly demand forecast for ${F[0].name}, shown as an ingredient quantity.`
+          : "Monthly ingredient demand forecast. Peso amounts value expected recipe quantities at standard ingredient cost."}</p>
         <Kpis>
-          <Kpi label="Next month" value={f(t1)} delta={<span className="t-flat">likely {yr(t1, "1")}</span>} info={`From ${originTxt}. Range: the typical error one month ahead, ${pct(L.error_by_horizon_months["1"], 1)}.`} />
-          <Kpi label="Next 3 months" value={f(t3)} delta={<span className="t-flat">likely {yr(t3, "3")}</span>} info={`Range: the typical error three months ahead, ${pct(L.error_by_horizon_months["3"], 1)}.`} />
-          <Kpi label="Next 12 months" value={f(t12)} delta={<span className="t-flat">likely {yr(t12, "12")}</span>} info={`Range: the typical error twelve months ahead, ${pct(L.error_by_horizon_months["12"], 1)}.`} />
+          <Kpi label="Ingredient demand · 1 month" icon="calendar" value={f(t1)} delta={<span className="t-flat">{mlabel(L.months[0])}{part0 ? ` from ${originTxt}` : ""} · likely {yr(t1, "1")}</span>} info={`From ${originTxt}. Range: the typical error one month ahead, ${pct(L.error_by_horizon_months["1"], 1)}.`} />
+          <Kpi label="Ingredient demand · 3 months" icon="pred" value={f(t3)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months[2])} · likely {yr(t3, "3")}</span>} info={`Range: the typical error three months ahead, ${pct(L.error_by_horizon_months["3"], 1)}.`} />
+          <Kpi label="Ingredient demand · 12 months" icon="trendup" value={f(t12)} delta={<span className="t-flat">{mlabel(L.months[0])}–{mlabel(L.months.at(-1))} · likely {yr(t12, "12")}</span>} info={`Range: the typical error twelve months ahead, ${pct(L.error_by_horizon_months["12"], 1)}.`} />
         </Kpis>
         {tabbar}
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
         <div className="panel c8">
           <div className="ph">
-            <h2>Monthly use: last 12 months and forecast to {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
+            <h2>Monthly ingredient demand through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
             <div className="rangepick noprint">
               <label>From <b>{mlabel(L.months[m0])}</b><input type="range" min={0} max={11} step={1} value={m0} aria-label="First month" onChange={(e) => { const v = +e.target.value; set({ lr0: v, lr1: Math.max(v, m1) }); }} /></label>
               <label>To <b>{mlabel(L.months[m1])}</b><input type="range" min={0} max={11} step={1} value={m1} aria-label="Last month" onChange={(e) => { const v = +e.target.value; set({ lr1: v, lr0: Math.min(v, m0) }); }} /></label>

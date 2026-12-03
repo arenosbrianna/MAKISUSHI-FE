@@ -91,7 +91,9 @@ export function PrepKpis({ F }) {
   const pushes = rows.filter((r) => dishCheck(r).push);
   return (
     <Kpis>
-      <Kpi label="To thaw or prep" value={String(thaw.length)} icon="snow" delta={<span>{thaw.filter((r) => r.i.store === "frozen").length} frozen, {thaw.filter((r) => r.i.store !== "frozen").length} chilled</span>} />
+      <Kpi label="To thaw or prep" value={String(thaw.length)} icon="snow"
+        delta={<span>{thaw.filter((r) => r.i.store === "frozen").length} to thaw · {thaw.filter((r) => r.i.store !== "frozen").length} to prep</span>}
+        info="When the latest stock count covers the first forecast day, frozen ingredients are marked Thaw and chilled ingredients Prep. Shortfalls and daily market buys go on the buy list." />
       <Kpi act={{ page: "buy", tab: "plan", patch: { week: 1 }, hint: "This week" }} label="To buy today" value={String(buys.length)} icon="cart" delta={<span>{peso(sum(buys.map((r) => r.buyCost)))} in whole packs, never below the minimum order</span>} />
       <Kpi label="Staff meals" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>} />
       <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>stock that would expire unused</span>} />
@@ -114,6 +116,7 @@ export function PrepTable({ F }) {
       </div>
       <div className="panel c7">
         <div className="ph"><h2>Tomorrow, {rows.filter((r) => r.short || r.fresh).length} to buy</h2></div>
+        <p className="metric-explanation">When the latest stock count covers forecast use, thaw frozen ingredients and prep chilled ingredients. If stock falls short, the plan gives a top-up or order. Daily market items are listed under Buy.</p>
         <div className="tablewrap">
           <table>
             <thead><tr><th>Ingredient</th><th className="n">Needed</th><th className="n">On hand</th><th data-t="Order or Top up: stock is short for tomorrow. Buy: fresh each day. Thaw: move it to the chiller tonight. Prep: covered.">Do</th><th data-t="The dish that uses most of it: units sold in the last 4 weeks, and the 4 weeks before.">Main dish</th><th data-t="Selling less or more: 15% change on the 4 weeks before. Promote: some will expire unused, so push the dish.">Signal</th></tr></thead>

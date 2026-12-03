@@ -50,8 +50,8 @@ function WasteKpis({ F }) {
   const { S } = useApp();
   const w = win(S), ids = F.map((i) => i.id), set_ = new Set(ids), hasPrev = w.pb >= 0 && w.pa <= w.pb;
   const wv = sum(wasteIn(set_, w.a, w.b).map((x) => x[2])), pu = purchaseValue(ids, w.a, w.b);
-  const wvP = hasPrev ? sum(wasteIn(set_, w.pa, w.pb).map((x) => x[2])) : null, puP = hasPrev ? purchaseValue(ids, w.pa, w.pb) : 0;
-  const sh = pu ? wv / pu : 0, shP = hasPrev && puP ? wvP / puP : null;
+  const wvP = hasPrev ? sum(wasteIn(set_, w.pa, w.pb).map((x) => x[2])) : null;
+  const sh = pu > 0 ? wv / pu : null;
   const wks = weeksFrom(Math.max(0, LAST - 12 * 7 + 1), LAST);
   const reasonSum = (re) => sum(wasteIn(set_, w.a, w.b).filter((x) => D.reasons[x[4]] && re.test(D.reasons[x[4]])).map((x) => x[2]));
   const exp = reasonSum(/expir/i), spo = wv - exp;
@@ -63,8 +63,9 @@ function WasteKpis({ F }) {
       <Kpi act={{ page: "waste", tab: "when", hint: "By date" }} label="Spoilage · Expiry" value={peso(spo) + " · " + peso(exp)} info="Spoilage: went bad before expiry. Expiry: kept past its shelf life." />
       <Kpi label="Waste" value={peso(wv)} delta={deltaEl(wv, wvP, (v) => peso(v), true)} spark={wks.map((x) => sum(wasteIn(set_, x.a, x.b).map((z) => z[2])))} sparkColor="var(--warn)"
         />
-      <Kpi label="Share of purchases" value={pct(sh, 1)} delta={deltaEl(sh, shP, (v) => (v * 100).toFixed(1), true, " points")}
-        info="Waste as a share of what was bought in the period." />
+      <Kpi label="Waste cost as % of purchase value" value={sh === null ? "—" : pct(sh, 1)}
+        delta={<span>{sh === null ? "No purchase value in this period" : `${peso(wv)} waste ÷ ${peso(pu)} received`}</span>}
+        info="Recorded spoilage and expiry cost divided by the value of ingredients received in the same period and filters. Receipts, including emergency purchases, are valued at standard ingredient cost." />
       <Kpi act={{ page: "waste", tab: "when", patch: top ? { ing: +top[0], sel: +top[0] } : {}, hint: "Its records" }} label="Biggest loss" value={top ? BYID[top[0]].name : "–"} delta={<span className="t-flat">{top ? `${peso(top[1])} · ${pct(wv ? top[1] / wv : 0, 0)} of the waste` : "no waste recorded"}</span>}
         />
     </Kpis>

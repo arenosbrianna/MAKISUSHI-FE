@@ -352,7 +352,7 @@ function ServiceLevelPanel({ set }) {
           <Info t={"Each level replayed on the past year (" + SL.period + "), against how the restaurant ordered. Click a row to load it."} /></div>
         <div className="tablewrap fitc">
           <table>
-            <thead><tr><th>Level</th><th className="n">Stockouts</th><th className="n">Waste in a year</th><th className="n">Net cost</th></tr></thead>
+            <thead><tr><th>Level</th><th className="n">Stockouts</th><th className="n">Estimated expiry cost</th><th className="n">Net cost</th></tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.run.id} className={"click" + (r.run.id === cur ? " sel" : "")} onClick={() => set({ planRun: r.run.id })}>
@@ -373,10 +373,10 @@ function ServiceLevelPanel({ set }) {
         <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
           onChange={(e) => set({ planRun: rows[+e.target.value].run.id })} aria-label="Service level" />
         <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
-        <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Less waste than before" : "More waste than before"}</Chip></div>
+        <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Lower or equal expiry cost" : "Higher expiry cost than before"}</Chip></div>
         <dl className="facts">
           <dt>Stockouts</dt><dd><b>{num(bt.episodes)}</b> <small>before {num(H.episodes)}</small></dd>
-          <dt>Waste in a year</dt><dd><b>{peso(bt.expiry)}</b> <small>before {peso(H.expiry)}</small></dd>
+          <dt>Estimated expiry cost</dt><dd><b>{peso(bt.expiry)}</b> <small>before {peso(H.expiry)}</small></dd>
           <dt>Fill rate</dt><dd><b>{pct(bt.fill, 1)}</b> <small>before {pct(H.fill, 1)}</small></dd>
           <dt>Next 14 days</dt><dd><b>{peso(D.opt.purchase_php || sum(D.plan.map((p) => p.cost)))}</b> <small>{num(sum(D.plan.map((p) => p.packs)))} packs</small></dd>
         </dl>
@@ -388,10 +388,10 @@ function ServiceLevelPanel({ set }) {
         <div className="legend"><span><i style={{ background: "var(--bad)" }} />Before: {num(H.episodes)} episodes</span></div>
       </div>
       <div className="panel c6">
-        <div className="ph"><h2>Waste in a year</h2>{firstOver && <Chip cls="warn">More waste than before from {levelLabel(firstOver.run.level)}</Chip>}<Info t="Waste each level would have had over the past year. Orange bars waste more than before." /></div>
-        <ComboChart x={x} h={200} yfmt={kpeso} bars={[{ vals: rows.map((r) => r.bt.expiry), colors: rows.map((r, k) => barCol(r.bt.expiry, k, r.bt.expiry > H.expiry)), name: "Waste in a year", fmt: peso }]}
+        <div className="ph"><h2>Estimated expiry cost</h2>{firstOver && <Chip cls="warn">Higher expiry cost than before from {levelLabel(firstOver.run.level)}</Chip>}<Info t="Estimated cost of stock that would have expired in the one-year replay. Orange bars exceed the historical expiry cost." /></div>
+        <ComboChart x={x} h={200} yfmt={kpeso} bars={[{ vals: rows.map((r) => r.bt.expiry), colors: rows.map((r, k) => barCol(r.bt.expiry, k, r.bt.expiry > H.expiry)), name: "Estimated expiry cost", fmt: peso }]}
           refs={[{ y: H.expiry, label: "", color: "var(--bad)" }]} />
-        <div className="legend"><span><i style={{ background: "var(--bad)" }} />Before: {peso(H.expiry)}</span><span><i style={{ background: "#CC7A2E" }} />More waste than before</span></div>
+        <div className="legend"><span><i style={{ background: "var(--bad)" }} />Before: {peso(H.expiry)}</span><span><i style={{ background: "#CC7A2E" }} />Higher expiry cost than before</span></div>
       </div>
     </>
   );

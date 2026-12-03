@@ -110,56 +110,51 @@ export function RiskPanels({ F }) {
   );
 }
 
-// the plan's two weeks for one ingredient, as a table (beside the running-out chart)
+// Show the quantities needed to tell whether incoming stock covers the forecast.
 function WeekTable({ sel }) {
   const { S } = useApp();
-  const pth = riskRunOut(sel, S.wi || 1).path, L = Math.max(0, sel.lead || 0), n = pth.stock.length;
-  const wk1 = LAST + 1 + L;
-  // a plan week starts on the day its first order can arrive (today + the lead time); the days before that get their own
-  // column, so the table covers the same days as the chart and a shortfall before the first delivery shows in both
-  // a column heading as a date range: "11–17 Sep", or "28 Sep–4 Oct" across two months
-  const rng = (a, b) => (fd(a).split(" ")[1] === fd(b).split(" ")[1] ? fd(a).split(" ")[0] + "–" + fd(b) : fd(a) + "–" + fd(b));
-  const span = (k0, k1, head) => {
-    const part = (arr) => sum(arr.slice(k0, k1));
-    return { head, open: k0 === 0 ? pth.start : pth.stock[k0 - 1], use: part(pth.use), del: part(pth.del) + part(pth.mkt), waste: part(pth.waste), short: part(pth.short), end: k1 > 0 ? pth.stock[k1 - 1] : pth.start, days: k1 - k0 };
-  };
-  const cols = [...(L > 0 ? [span(0, Math.min(n, L), "Before " + fd(wk1))] : []),
-    ...[0, 1].map((w) => span(Math.min(n, L + 7 * w), Math.min(n, L + 7 * (w + 1)), rng(wk1 + 7 * w, Math.min(LAST + n, wk1 + 7 * w + 6))))];
-  const none = (v) => (v > 0 ? qty(v, sel.uom) : "None");
-  const rowsDef = [
-    ["Opening stock", (c) => qty(c.open, sel.uom)],
-    ["Expected use", (c) => qty(c.use, sel.uom)],
-    ["Arriving", (c) => none(c.del)],
-    ["Expected waste", (c) => none(c.waste)],
-    ["Short", (c) => none(c.short)],
-    ["Closing stock", (c) => qty(c.end, sel.uom)],
-    ["Days of cover", (c) => (c.use > 0 ? daysWord(c.end / (c.use / c.days)) : "–")],
-    ["Closing value", (c) => peso(c.end * sel.cost)],
+  const path = riskRunOut(sel, S.wi || 1).path;
+  const days = path.stock.length, lead = Math.min(days, Math.max(0, sel.lead || 0));
+  const periods = [[0, lead], [lead, Math.min(days, lead + 7)], [lead + 7, days]]
+    .filter(([start, end]) => end > start);
+  const label = ([start, end]) => start === end - 1 ? fiso(D.fdates[start])
+    : `${fiso(D.fdates[start])}–${fiso(D.fdates[end - 1])}`;
+  const rows = [
+    ["Expected use", (start, end) => sum(path.use.slice(start, end))],
+    [path.market ? "Planned market buys" : "Planned arrivals", (start, end) => sum(path.del.slice(start, end)) + sum(path.mkt.slice(start, end))],
+    ["Projected shortage", (start, end) => sum(path.short.slice(start, end))],
+    ["Stock left", (_, end) => path.stock[end - 1]],
   ];
+  const batches = batchesOf(sel.id);
   return (
-    <div className="panel c4 fillt">
-      <div className="ph"><h2>The plan, week by week · {sel.name}</h2>{sel.lead ? <Info t={"An order placed today arrives on " + fd(wk1) + ". The first column is the days before it, covered by stock on hand."} /> : null}</div>
-      <div className="tablewrap">
+    <div className="panel c4" style={{ overflow: "auto" }}>
+      <div className="ph"><h2>The plan, week by week</h2></div>
+      {periods.length ? <div className="tablewrap">
         <table>
-          <thead><tr><th></th>{cols.map((c) => <th key={c.head} className="n">{c.head}</th>)}</tr></thead>
+          <thead><tr><th scope="col">Quantity</th>{periods.map((period) => <th scope="col" key={period[0]} className="n">{label(period)}</th>)}</tr></thead>
           <tbody>
-            {rowsDef.map(([label, f]) => (
-              <tr key={label}><td style={{ whiteSpace: "nowrap" }}>{label}</td>{cols.map((c, k) => <td key={k} className="n">{f(c)}</td>)}</tr>
+            {rows.map(([title, value]) => (
+              <tr key={title}><th scope="row" style={{ textAlign: "left" }}>{title}</th>
+                {periods.map(([start, end]) => {
+                  const amount = value(start, end);
+                  return <td key={start} className={title === "Projected shortage" && amount > 1e-6 ? "n t-bad" : "n"}>{qty(amount, sel.uom)}</td>;
+                })}
+              </tr>
             ))}
           </tbody>
         </table>
-      </div>
-      <div className="sub" style={{ marginTop: 12 }}>Stock on hand by expiry date</div>
-      <div className="tablewrap" style={{ flex: "none" }}>
-        <table>
-          <thead><tr><th>Expires</th><th className="n">Quantity</th><th className="n">Days left</th></tr></thead>
-          <tbody>
-            {batchesOf(sel.id).length ? batchesOf(sel.id).map((b, k) => (
-              <tr key={k}><td><b>{fd(b[4], true)}</b><small>received {fd(b[3])}</small></td><td className="n">{qty(b[2], sel.uom)}</td><td className={"n" + (b[4] - LAST <= 3 ? " t-bad" : "")}>{daysWord(b[4] - LAST)}</td></tr>
-            )) : <tr><td colSpan={3} className="empty">No stock on hand.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      </div> : <p className="note">No forecast dates for this ingredient.</p>}
+      {batches.length > 0 && <details className="more">
+        <summary>Stock batches and expiry dates</summary>
+        <div className="tablewrap">
+          <table>
+            <thead><tr><th>Expires</th><th className="n">Quantity</th></tr></thead>
+            <tbody>{batches.map((b, k) => (
+              <tr key={k}><td>{fd(b[4], true)}</td><td className="n">{qty(b[2], sel.uom)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </details>}
     </div>
   );
 }
