@@ -373,7 +373,12 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 }
 
 /* the period a page covers, beside its title */
-.pagehead .pagewin { margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.pagehead .pagewin { display: inline-flex; align-items: center; gap: 0 7px; margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
+.pagehead .pagewin > summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.pagehead .pagewin > summary::-webkit-details-marker { display: none; }
+.pagehead .pagewin > summary::after { content: "⌄"; margin-left: 6px; color: #64748B; font-size: 11px; }
+.pagehead .pagewin[open] > summary::after { content: "⌃"; }
+.pagewin-dates { padding-left: 7px; border-left: 1px solid #CBD5E1; white-space: nowrap; }
 
 /* year tick boxes on the Sales "year by year" chart */
 .yearpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 2px 0 8px; }

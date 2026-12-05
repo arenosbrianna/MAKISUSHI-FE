@@ -5,12 +5,12 @@ import { AppCtx } from "./AppContext.js";
 import { initModel, selectPlan, LAST, D0, fd, fdAsOf, filtered, win, MONTHS, D } from "./lib/model.js";
 import { NAVN, PAGES, NAV_GROUPS, HEADS, SHORT_RANGE, SUBTABS, tabOf } from "./lib/constants.js";
 
-// the period the page's numbers cover, printed beside the page title
+// the period label and exact dates shown beside applicable page titles
 const PERIOD_PAGES = new Set(["today", "inv", "waste", "sales", "reports"]);
-function periodText(S) {
+function PeriodLabel({ S }) {
   const w = win(S);
   const name = S.year ? (S.month === "" ? String(S.year) : `${MONTHS[+S.month]} ${S.year}`) : SHORT_RANGE[S.range] ? `Last ${SHORT_RANGE[S.range]}` : "All data";
-  return `${name} · ${fd(w.a, true)} to ${fd(w.b, true)}`;
+  return <details className="pagewin"><summary>{name}</summary><span className="pagewin-dates">{fd(w.a, true)} to {fd(w.b, true)}</span></details>;
 }
 import { downloadCsv } from "./lib/actions.js";
 import { TipLayer } from "./components/ui.jsx";
@@ -228,7 +228,7 @@ export default function App() {
             <div className="pagehead">
               <h1>{h[0]}</h1>
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
-              {PERIOD_PAGES.has(S.page) && <span className="pagewin">{periodText(S)}</span>}
+              {PERIOD_PAGES.has(S.page) && <PeriodLabel S={S} />}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {body}
