@@ -450,7 +450,7 @@ export function BuyPage({ F }) {
       </div>
       {tab === "plan" && <OrdersPanel F={F} S={S} set={set} exp={exp} msgs={msgs} />}
       {tab === "prep" && <div className="grid canvas"><PrepTable F={F} /></div>}
-      {tab === "level" && <div className="grid canvas service-level-grid" style={{ gridTemplateRows: "auto auto" }}><ServiceLevelPanel set={set} /></div>}
+      {tab === "level" && <div className="grid canvas service-level-grid" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}><ServiceLevelPanel set={set} /></div>}
     </>
   );
 }
