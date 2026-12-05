@@ -166,11 +166,11 @@ async function buildFromSnapshot() {
                        from dw.fact_ingredient_forecast_accuracy
                        where run_id = $1 and ingredient_id = any($2::int[])`, [btRun.run_id, ids]);
   // pering: weekly WMAPE per ingredient and model; perm: [WMAPE, bias, MASE] per ingredient and model
-  const pering = {}, wmape = {}, perm = {}, modelSelected = {};
+  const pering = {}, wmape = {}, perm = {};
   for (const r of acc) {
     (pering[r.ingredient_id] ||= {})[r.model_name] = round(+r.weekly_wmape, 4);
     (perm[r.ingredient_id] ||= {})[r.model_name] = [round(+r.weekly_wmape, 4), round(+r.bias, 4), round(+r.mase, 3)];
-    if (r.is_selected) { wmape[r.ingredient_id] = round(+r.weekly_wmape, 4); modelSelected[r.ingredient_id] = r.model_name; }
+    if (r.is_selected) wmape[r.ingredient_id] = round(+r.weekly_wmape, 4);
   }
   const win = `${monthYear(btRun.holdout_start)} to ${monthYear(btRun.holdout_end)}`;
   const modelNames = [...new Set(acc.map((r) => r.model_name))];
@@ -371,7 +371,7 @@ async function buildFromSnapshot() {
     plan, deliveries, dishes, mcmp, pering, perm, btd, icost,
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
     ext: { f, hi, rain, bts, ff }, engine, opt: optOut,
-    upload: { sku, names, bom, prof }, isales, items, modelSelected,
+    upload: { sku, names, bom, prof }, isales, items,
     longRange: readLongRange(),
     serviceLevels: readJson("service_levels.json"),
     planRuns: [...planRuns, ...prioRuns].map((r) => ({ id: r.id, owner: r.owner || null, bt: r.bt || null, level: r.level, policy: r.policy, purchase_php: r.purchase_php, status: r.status, objective: r.objective, budget_check: r.budget_check, plan: r.plan, deliveries: r.deliveries })),
