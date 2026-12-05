@@ -1049,6 +1049,12 @@ tr.click:hover td { background: #F8FAFC; }
 .model-card > strong { display: block; color: var(--ink); font-size: 16px; }
 .model-card p { margin: 6px 0 10px; color: #475569; font-size: 12px; line-height: 1.45; }
 .model-card small { color: var(--muted); font-size: 11px; }
+.model-candidate-label { margin-top: 11px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.model-candidates { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.model-candidates span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #FFF; color: #475569; font-size: 11px; }
+.model-candidates span.current { border-color: #86EFAC; background: #DCFCE7; color: #14532D; font-weight: 700; }
+.model-rule { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: #475569; font-size: 11px; line-height: 1.45; }
+.model-rule b { color: var(--ink); }
 @media (max-width: 760px) { .model-cards { grid-template-columns: 1fr; } }
 
 .plan-budget-context { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
