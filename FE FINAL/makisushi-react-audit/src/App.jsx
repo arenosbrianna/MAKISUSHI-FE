@@ -259,8 +259,6 @@ export default function App() {
             <div className="pagehead">
               <h1>{h[0]}</h1>
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
-              {S.page === "pred" && <button type="button" className="linkbtn pagehead-action" onClick={() => goto("weather")}>Weather &amp; Calendar</button>}
-              {S.page === "weather" && <button type="button" className="linkbtn pagehead-action" onClick={() => goto("pred")}>Back to Forecast</button>}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {(missingStockCount > 0 || missingForecastCount > 0) && <div className="freshness-alert" role="alert"><b>Some planning inputs are missing.</b> {missingStockCount > 0 ? `${missingStockCount} ingredients have no stock record for ${fdAsOf(LAST)}. ` : ""}{missingForecastCount > 0 ? `${missingForecastCount} ingredient-day forecast records are missing. ` : ""}Confirm stock counts and forecast coverage before acting on purchase or prep suggestions.</div>}
