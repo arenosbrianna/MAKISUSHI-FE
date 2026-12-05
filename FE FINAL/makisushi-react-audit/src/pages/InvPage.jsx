@@ -58,9 +58,6 @@ function InvKpis({ F }) {
   const lowD = sum(lv.map((x) => x.l.reorder * x.i.cost)) / muV, highD = sum(lv.map((x) => x.l.target * x.i.cost)) / muV;
   const turns = (a, b) => { const av = avgStockValue(ids, a, b); return av > 0 ? (consumedValue(ids, a, b) / (b - a + 1)) * 30 / av : 0; };
   const tn = turns(w.a, w.b), tnP = hasPrev ? turns(w.pa, w.pb) : null;
-  const so = soIn(set_, w.a, w.b).length;
-  const cost = lostMargin(set_, w.a, w.b) + emergencyValue(set_, w.a, w.b);
-  const costP = hasPrev ? lostMargin(set_, w.pa, w.pb) + emergencyValue(set_, w.pa, w.pb) : null;
   const sp = stockoutSplit(set_, w.a, w.b), spP = hasPrev ? stockoutSplit(set_, w.pa, w.pb) : null;
   const tabNow = tabOf("inv", S);
   const wks = weeksFrom(Math.max(0, LAST - 12 * 7 + 1), LAST);
@@ -73,8 +70,6 @@ function InvKpis({ F }) {
           info="Run-out events covered by a same-day market purchase, so the dish could still be served. The amount shown is what was paid." />
         <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Lost-sale events" value={num(sp.lost)} delta={<><span className="t-flat">{peso(sp.lostV)} margin lost</span>{deltaEl(sp.lost, spP ? spP.lost : null, num, true)}</>}
           info="Run-out events that were not covered, so dishes were not sold. The amount shown is the estimated margin lost, not the sales value." />
-        <Kpi label="Run-out impact" value={peso(cost)} delta={<><span className="t-flat">{peso(sp.emV)} emergency buys + {peso(sp.lostV)} estimated lost margin · </span>{deltaEl(cost, costP, (v) => peso(v), true)}</>}
-          info="Combined impact for the selected period: what was spent on emergency purchases plus estimated profit lost when a dish could not be sold. Lost margin is not lost sales revenue." />
       </Kpis>
     );
   }
@@ -87,8 +82,10 @@ function InvKpis({ F }) {
         info="Estimated days current stock would last if use continued at the average rate of the last four weeks." />
       <Kpi label="Monthly stock turnover" value={tn.toFixed(1) + "× / month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1) + "×", false)}
         info="Estimated ingredient use in a 30-day month divided by average stock value. With All ingredients selected, quantities are valued in pesos at standard ingredient cost and combined, so this is a value-based turnover rate, not a count of units or packs. Higher means stock value is being used up faster." />
-      <Kpi label="Run-out impact" value={peso(cost)} delta={<><span className="t-flat">{peso(sp.emV)} emergency buys + {peso(sp.lostV)} estimated lost margin · </span>{`${num(so)} run-out events · `}{deltaEl(cost, costP, (v) => peso(v), true)}</>}
-        info="Combined impact for the selected period: what was spent on emergency purchases plus estimated profit lost when a dish could not be sold. Lost margin is not lost sales revenue." />
+      <Kpi label="Emergency purchase spend" value={peso(sp.emV)} delta={deltaEl(sp.emV, spP ? spP.emV : null, (v) => peso(v), true)}
+        info="Amount paid for same-day emergency market purchases after ingredients ran out. This is actual purchase spending for the selected period." />
+      <Kpi label="Estimated lost margin" value={peso(sp.lostV)} delta={deltaEl(sp.lostV, spP ? spP.lostV : null, (v) => peso(v), true)}
+        info="Estimated profit that could not be earned when a dish could not be sold after an ingredient ran out. This is an estimate, not cash spent or lost sales revenue." />
     </Kpis>
   );
 }
@@ -109,7 +106,6 @@ export function InvPage({ F }) {
   const byIng = {};
   so.forEach((x) => { const o = (byIng[x[1]] || (byIng[x[1]] = { em: 0, lost: 0 })); if ((x[5] || 0) > 0) o.em++; else o.lost++; });
   const outRows = Object.entries(byIng).map(([id, o]) => ({ i: BYID[id], ...o, n: o.em + o.lost })).sort((a, b) => b.n - a.n).slice(0, 10);
-  const cost = lostMargin(set_, w.a, w.b) + emergencyValue(set_, w.a, w.b);
   const sp = stockoutSplit(set_, w.a, w.b);
   // the events one by one: when, what, and how it ended (an emergency buy kept the dish on the menu; a lost sale did not)
   const evAll = so.slice().sort((a, b) => b[0] - a[0] || b[3] - a[3]);
@@ -131,7 +127,7 @@ export function InvPage({ F }) {
   const smEm = sm.map((m) => emergencyValue(set_, m.a, m.b)), smLost = sm.map((m) => lostMargin(set_, m.a, m.b));
 
   const findings = [
-    ["Change", `${num(so.length)} run-out events (${num(sp.em)} emergency buys, ${num(sp.lost)} lost-sale events)${soP !== null ? `, ${so.length <= soP ? soP - so.length + " fewer" : so.length - soP + " more"} than the period before` : ""}; estimated cost ${peso(cost)}.`],
+    ["Change", `${num(so.length)} run-out events (${num(sp.em)} emergency buys, ${num(sp.lost)} lost-sale events)${soP !== null ? `, ${so.length <= soP ? soP - so.length + " fewer" : so.length - soP + " more"} than the period before` : ""}. Emergency purchase spend: ${peso(sp.emV)}; estimated lost margin: ${peso(sp.lostV)}.`],
     ["Cause", topOut.length ? `${topOut.join(" and ")} ran out most often.` : "No ingredient ran out in this period."],
     ["Action", flagged.length ? `${flagged.length} ${flagged.length === 1 ? "ingredient needs" : "ingredients need"} attention: ${flagged.slice(0, 3).map((r) => r.i.name).join(", ")}.` : "No ingredient should run short before its next delivery."],
   ];
