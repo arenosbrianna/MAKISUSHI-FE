@@ -66,16 +66,20 @@ const Screen = ({ children }) => (
 );
 
 class PageErrorBoundary extends Component {
-  state = { error: null };
+  state = { error: null, componentStack: "" };
   static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error, info) { console.error(`Page render failed: ${this.props.page}`, error, info); }
+  componentDidCatch(error, info) {
+    console.error(`Page render failed: ${this.props.page}`, error, info);
+    this.setState({ componentStack: info.componentStack || "" });
+  }
   render() {
     if (!this.state.error) return this.props.children;
+    const message = typeof this.state.error === "string" ? this.state.error : this.state.error?.message || "No error message was provided.";
     return (
       <section className="panel" role="alert">
         <h2>{this.props.page} could not load</h2>
         <p className="note">Reload the dashboard. If this keeps happening, share the details below.</p>
-        <details><summary>Error details</summary><pre className="note">{String(this.state.error?.message || this.state.error)}</pre></details>
+        <details open><summary>Error details</summary><p>{message}</p>{this.state.componentStack && <pre className="note" style={{ whiteSpace: "pre-wrap" }}>{this.state.componentStack}</pre>}</details>
         <button className="btn" type="button" onClick={() => window.location.reload()}>Reload dashboard</button>
       </section>
     );
