@@ -483,7 +483,7 @@ function WeatherPanels({ S, set }) {
         <div className="ph"><h2>Hot and busy months</h2>{S.wyear && <span className="note-inline">{S.wyear}</span>}<Info t="Shows average net sales on open days compared with that year's average open-day sales. 0% is usual; +20% means 20% above average and −20% means 20% below. When no specific year is selected, each month is compared with its own year's average. This describes past sales; weather did not necessarily cause the difference." /></div>
         <HeatChart labelWidth={145} rowH={44} cols={MON} rows={[
           { name: "Feels like °C", cells: hv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no heat data`) : cellOf(heatHex((v - hmn) / (hmx - hmn || 1)), v.toFixed(0), `${MON[m]}: average heat index ${v.toFixed(1)} °C`))) },
-          { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rain" : "Cool", MON[m] + ": " + s.label); }) },
+          { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rainy" : "Cool", MON[m] + ": " + s.label); }) },
           { name: "Sales vs usual day", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), pctS(v), `${MON[m]}: average net sales on open days were ${salesVsUsual(v)} compared with that year's average open-day sales`))) },
         ]} />
       </div>
