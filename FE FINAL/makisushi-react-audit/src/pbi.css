@@ -80,11 +80,6 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 /* Branded wait screen while the dashboard data is fetched */
 .loading-screen { flex: 1 1 auto; min-height: 100%; display: grid; place-items: center; overflow: hidden; padding: 24px; background: radial-gradient(ellipse at 50% 42%, #FFFFFF 0, #F3F5FC 54%, #F3F2F1 100%); }
 .loading-card { width: min(100%, 560px); padding: 28px 36px 26px; text-align: center; background: rgba(255,255,255,.94); border: 1px solid #E5E7EB; border-radius: 24px; box-shadow: 0 18px 60px rgba(30,58,138,.10), 0 3px 10px rgba(15,23,42,.04); }
-.loading-brand { display: flex; align-items: center; justify-content: center; gap: 9px; color: #1E3A8A; font-size: 12px; font-weight: 800; letter-spacing: .09em; }
-.loading-brand b { color: #111827; }
-.loading-brand-mark { display: grid; width: 24px; height: 24px; place-items: center; color: #FFFFFF; background: #1E3A8A; border-radius: 8px; font-size: 14px; letter-spacing: 0; }
-.loading-live { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; padding: 4px 7px; color: #047857; background: #ECFDF5; border: 1px solid #D1FAE5; border-radius: 999px; font-size: 9px; letter-spacing: .08em; }
-.loading-live i { width: 6px; height: 6px; border-radius: 50%; background: #10B981; animation: loading-pulse 1.4s ease-in-out infinite; }
 .loading-art { position: relative; width: 220px; height: 164px; margin: 15px auto 5px; }
 .loading-plate { position: absolute; inset: 9px 7px 5px; border: 2px solid #D7DDE9; border-radius: 50%; background: radial-gradient(ellipse, #FFFFFF 58%, #F7F8FB 59%, #FFFFFF 72%); box-shadow: 0 10px 20px rgba(15,23,42,.08), inset 0 0 0 7px rgba(255,255,255,.8); transform: rotate(-8deg); }
 .loading-plate i { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: #F28B68; box-shadow: 0 0 0 3px #FCE4DB; }
@@ -103,12 +98,11 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 .loading-track { position: relative; height: 6px; overflow: hidden; border-radius: 999px; background: #E8ECF6; }
 .loading-track span { position: absolute; top: 0; left: 0; width: 37%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1E3A8A, #5274CE, #1E3A8A); animation: loading-travel 1.5s ease-in-out infinite; }
 .loading-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; color: #64748B; font-size: 11px; }
-@keyframes loading-pulse { 50% { opacity: .35; transform: scale(.75); } }
 @keyframes loading-roll { 0%, 100% { transform: translateY(1px) rotate(-5deg); } 50% { transform: translateY(-4px) rotate(5deg); } }
 @keyframes loading-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 @keyframes loading-travel { 0% { transform: translateX(-120%); } 100% { transform: translateX(310%); } }
 @media (max-width: 520px) { .loading-screen { padding: 14px; }.loading-card { padding: 22px 18px; border-radius: 18px; }.loading-art { transform: scale(.88); margin-top: 8px; margin-bottom: 0; } }
-@media (prefers-reduced-motion: reduce) { .loading-live i, .loading-roll, .loading-garnish, .loading-track span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .loading-roll, .loading-garnish, .loading-track span { animation: none; } }
 
 /* commentary, sub-tabs, KPI cards: one row for commentary and tabs, then the cards */
 .pb-head {

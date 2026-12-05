@@ -35,7 +35,6 @@ function LoadingNote() {
   return (
     <section className="loading-screen" role="status" aria-live="polite" aria-label="Loading dashboard data from Supabase">
       <div className="loading-card">
-        <div className="loading-brand"><span className="loading-brand-mark" aria-hidden="true">M</span><span>MAKISUSHI <b>DSS</b></span><span className="loading-live"><i /> LIVE DATA</span></div>
         <div className="loading-art" aria-hidden="true">
           <div className="loading-plate"><i /><i /><i /><i /></div>
           <div className="loading-roll"><span className="loading-rice"><i /><i /><i /></span></div>
