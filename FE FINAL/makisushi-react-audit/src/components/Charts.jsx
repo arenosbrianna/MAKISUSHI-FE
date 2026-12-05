@@ -502,51 +502,25 @@ export function TreemapChart({ groups, fmt, label, w = 760, h = 300 }) {
 // Heatmap in Recharts: one stacked bar per row, one equal segment per column, each segment coloured by value.
 // rows: [{ name, cells: [{ fill, ink, text, tip }] }]; cols: column headings shown above the chart.
 export function HeatChart({ rows, cols, labelWidth = 120, rowH = 30 }) {
-  const data = rows.map((r) => {
-    const d = { name: r.name };
-    cols.forEach((_, j) => { d["c" + j] = 1; });
-    return d;
-  });
-  const tipOf = (label, key) => {
-    const r = rows.find((x) => x.name === label);
-    const j = Number(String(key).slice(1));
-    return r && r.cells[j] ? r.cells[j].tip : "";
-  };
+  const columns = `${labelWidth}px repeat(${cols.length}, minmax(0,1fr))`;
   return (
     <div className="heatchart">
-      <div className="heat-cols" style={{ marginLeft: labelWidth, gridTemplateColumns: `repeat(${cols.length}, minmax(0,1fr))` }}>
-        {cols.map((c, j) => <span key={j}>{c}</span>)}
-      </div>
-      <div className="rc" style={{ height: rows.length * rowH }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart layout="vertical" data={data} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap="6%">
-            <defs>
-              {/* hatching for cells that cover only part of a period */}
-              <pattern id="hatchPart" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="6" height="6" fill="#E2E8F0" />
-                <line x1="0" y1="0" x2="0" y2="6" stroke="#94A3B8" strokeWidth="2" />
-              </pattern>
-            </defs>
-            <XAxis type="number" hide domain={[0, cols.length]} />
-            <YAxis type="category" dataKey="name" width={labelWidth} interval={0} tickLine={false} axisLine={false} tick={<WrapTick width={Math.round(labelWidth / 6.5)} />} />
-            <Tooltip cursor={{ fill: "transparent" }} isAnimationActive={false}
-              content={({ active, payload, label }) => (active && payload && payload[0] ? <div className="rc-tip">{tipOf(label, payload[0].dataKey)}</div> : null)} />
-            {cols.map((_, j) => (
-              <Bar key={j} dataKey={"c" + j} stackId="h" stroke="#FFFFFF" strokeWidth={2} isAnimationActive={false}>
-                {rows.map((r, i) => <Cell key={i} fill={r.cells[j].hatch ? "url(#hatchPart)" : r.cells[j].fill} />)}
-                <LabelList dataKey={"c" + j} content={(p) => {
-                  const cell = rows[p.index] && rows[p.index].cells[j];
-                  if (!cell || !cell.text) return null;
-                  return (
-                    <text x={p.x + p.width / 2} y={p.y + p.height / 2} textAnchor="middle" dominantBaseline="central" style={{ fill: cell.ink, fontSize: 11 }}>
-                      {cell.text}
-                    </text>
-                  );
-                }} />
-              </Bar>
+      <div className="heat">
+        <div className="heat-row" style={{ gridTemplateColumns: columns }}>
+          <span className="hl" />
+          {cols.map((c, j) => <span className="hh" key={j}>{c}</span>)}
+        </div>
+        {rows.map((r) => (
+          <div className="heat-row" style={{ gridTemplateColumns: columns }} key={r.name}>
+            <span className="hl" title={r.name}>{r.name}</span>
+            {r.cells.map((cell, j) => (
+              <span className="hc" key={j} data-t={cell.tip} aria-label={cell.tip}
+                style={{ background: cell.fill, color: cell.ink, height: Math.max(22, rowH - 6), cursor: "help" }}>
+                {cell.text}
+              </span>
             ))}
-          </BarChart>
-        </ResponsiveContainer>
+          </div>
+        ))}
       </div>
     </div>
   );

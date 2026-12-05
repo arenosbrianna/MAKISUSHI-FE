@@ -476,11 +476,11 @@ function WeatherPanels({ S, set }) {
         </div>
       </div>
       <div className="panel c8">
-        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="Use index (% of yearly average): each open day's ingredient use is compared with that calendar year's average open-day use, then averaged by month. 100 means average use; above 100 means more use than average; below 100 means less. This describes past seasonality, not a forecast." /></div>
-        <HeatChart labelWidth={78} rowH={44} cols={MON} rows={[
+        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="Daily ingredient use as a percentage of the year's average daily use on open days. 100% means average; 120% means 20% more use; 80% means 20% less. With all years selected, each day's use is compared with its own year's average. This describes past use, not a forecast." /></div>
+        <HeatChart labelWidth={145} rowH={44} cols={MON} rows={[
           { name: "Feels like °C", cells: hv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no heat data`) : cellOf(heatHex((v - hmn) / (hmx - hmn || 1)), v.toFixed(0), `${MON[m]}: average heat index ${v.toFixed(1)} °C`))) },
           { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rain" : "Cool", MON[m] + ": " + s.label); }) },
-          { name: "Use index", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales in this year`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0), `${MON[m]}: average use was ${v.toFixed(0)}% of the yearly average; 100 is average, above 100 is more, below 100 is less`))) },
+          { name: "Use (% of yearly avg)", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no use data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0) + "%", `${MON[m]}: average daily ingredient use was ${v.toFixed(0)}% of the yearly average; 100% is average, above 100% is more, below 100% is less`))) },
         ]} />
       </div>
     </>

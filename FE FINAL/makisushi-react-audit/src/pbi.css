@@ -251,6 +251,7 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 /* heatmaps (Recharts stacked bars) and their column headings */
 .heatchart { width: 100%; }
 .heat-cols { display: grid; font-size: 11px; color: var(--muted); text-align: center; padding-bottom: 4px; }
+.heat-row { display: grid; gap: 2px; }
 
 /* key findings card: a scorecard, one row per finding: a label, then its text */
 .kf-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.45; color: var(--ink); }
