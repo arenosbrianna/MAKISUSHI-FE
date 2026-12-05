@@ -1,6 +1,6 @@
 // App shell: loads the data from /api/dashboard, holds the page state, and lays out the screen like a
 // Power BI report: a top bar, a row of slicers across the top of the page, and the pages in a navigation sidebar on the left.
-import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { Component, Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AppCtx } from "./AppContext.js";
 import { initModel, selectPlan, LAST, D0, fdAsOf, filtered, D } from "./lib/model.js";
 import { NAVN, PAGES, NAV_GROUPS, HEADS, SUBTABS, tabOf } from "./lib/constants.js";
@@ -64,6 +64,23 @@ const Screen = ({ children }) => (
     <main className="pbi-page">{children}</main>
   </div>
 );
+
+class PageErrorBoundary extends Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(error, info) { console.error(`Page render failed: ${this.props.page}`, error, info); }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <section className="panel" role="alert">
+        <h2>{this.props.page} could not load</h2>
+        <p className="note">Reload the dashboard. If this keeps happening, share the details below.</p>
+        <details><summary>Error details</summary><pre className="note">{String(this.state.error?.message || this.state.error)}</pre></details>
+        <button className="btn" type="button" onClick={() => window.location.reload()}>Reload dashboard</button>
+      </section>
+    );
+  }
+}
 
 export default function App() {
   const [status, setStatus] = useState({ loading: true, error: null });
@@ -226,7 +243,7 @@ export default function App() {
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {(missingStockCount > 0 || missingForecastCount > 0) && <div className="freshness-alert" role="alert"><b>Some planning inputs are missing.</b> {missingStockCount > 0 ? `${missingStockCount} ingredients have no stock record for ${fdAsOf(LAST)}. ` : ""}{missingForecastCount > 0 ? `${missingForecastCount} ingredient-day forecast records are missing. ` : ""}Confirm stock counts and forecast coverage before acting on purchase or prep suggestions.</div>}
-            {body}
+            <PageErrorBoundary key={S.page} page={h[0]}>{body}</PageErrorBoundary>
           </main>
           </div>
         </div>
