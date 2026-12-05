@@ -42,8 +42,8 @@ export function TodayActions({ F }) {
         outs.length ? `${outs[0].i.name} by ${fiso(D.fdates[outs[0].k])}` : "", "inv", { itab: "risk", sel: outs.length ? outs[0].i.id : 0 },
         `Count of selected ingredients whose forecast shows stock running out within the next ${fdays} days if the plan is followed.`)}
       {card(bc && bc.month_total_php > bc.monthly_budget_php * 0.9 ? "w" : "g", "3 · Budget", bc ? `${peso(bc.month_total_php)} of ${peso(bc.monthly_budget_php)}` : "–",
-        bc ? `${Math.round(bc.month_total_php / bc.monthly_budget_php * 100)}% of the month's budget` : "", "buy", { btab: "plan" },
-        "Estimated monthly purchase-plan cost compared with the monthly budget. This is a plan estimate, not a record of money already spent.")}
+        bc ? `${peso(bc.month_to_date_php)} recorded + ${peso(bc.planned_orders_php + bc.market_buy_php)} estimated` : "", "buy", { btab: "plan" },
+        "Estimated month total if the current plan is followed: recorded purchases so far plus estimated future supplier orders and market buys. Recorded purchases use standard ingredient cost, not invoice totals.")}
       {card(ex.length && ex[0].v > 500 ? "w" : "g", "4 · Trim orders", ex.length ? `${peso(sum(ex.map((e) => e.v)))} extra stock` : "Stock matches forecast",
         ex.length ? `Most extra: ${ex[0].i.name}` : "", "inv", { itab: "risk" },
         "Estimated standard-cost value of current stock above forecast use before its shelf life. It is not cash spent or guaranteed waste.")}
@@ -75,9 +75,9 @@ export function OpsKpis({ F }) {
       <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Ingredient demand met" value={pct(fill, 2)} delta={<span className="t-flat">{num(split.em)} emergency buys · {num(split.lost)} unmet</span>}
         spark={tr((a, b) => { const s = consumedValue(ids, a, b), l = unmetValue(ids, a, b); return s + l > 0 ? s / (s + l) : 1; })}
         info="Share of recorded ingredient demand supplied from regular stock or same-day emergency buys. Unmet demand is not covered; an emergency buy still counts as a run-out event." />
-      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Waste cost" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of received value · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
+      <Kpi act={{ page: "waste", tab: "where", hint: "Waste" }} label="Recorded waste value" value={peso(wv)} delta={<>{`${pct(pu ? wv / pu : 0)} of received value · `}{deltaEl(wv, wvP, (v) => peso(v), true)}</>} goto="waste" onGo={goto}
         spark={tr((a, b) => sum(wasteIn(set_, a, b).map((x) => x[2])))} sparkColor="var(--warn)"
-        info="Recorded waste cost divided by the value of ingredients received in the same period. Includes emergency purchases, valued at standard ingredient cost."
+        info="Recorded waste value divided by ingredient value received in the same period. The stock wasted may have been received earlier, so this is not a batch-level waste rate; values use standard ingredient cost."
         />
       <Kpi act={{ page: "buy", tab: "plan", hint: "Budget" }} label="Weekly purchases" value={peso(sp)} delta={<>{`${pct(sp / bud, 0)} of ${peso(bud)} budget · `}{deltaEl(sp, spP, (v) => peso(v), true)}</>} goto="buy" onGo={goto}
         spark={tr((a, b) => purchaseValue(ids, a, b))}
@@ -101,12 +101,6 @@ function attentionItems(F) {
   if (bc && bc.headroom_php < 0) out.push({ lvl: "bad", what: "Budget", detail: `${peso(-bc.headroom_php)} over budget`, page: "buy", patch: { btab: "orders" } });
   const wk1 = sum(D.plan.filter((p) => p.week === 1 && set_.has(p.ing)).map((p) => p.cost)), wkb = wk(M.budget.Base);
   if (wk1 > wkb) out.push({ lvl: "warn", what: "Budget", detail: `${peso(wk1)} against ${peso(wkb)} a week`, page: "buy", patch: { btab: "orders" } });
-  // suppliers that often deliver late and have orders in this week's plan
-  (D.suppliers || []).filter((s) => s.onTime < 0.9).forEach((s) => {
-    const rows = D.plan.filter((p) => p.week === 1 && set_.has(p.ing) && p.cost > 0 && BYID[p.ing] && String(BYID[p.ing].sup) === String(s.sup));
-    if (!rows.length) return;
-    out.push({ lvl: "warn", what: s.name, detail: `${pct(s.onTime, 0)} on time · order a day early`, page: "buy", patch: { btab: "plan" } });
-  });
   // waste in the last 7 days against the usual share over the last year
   const share = (a, b) => { const p = purchaseValue(ids, a, b); return p ? sum(wasteIn(set_, a, b).map((x) => x[2])) / p : 0; };
   const s7 = share(LAST - 6, LAST), s365 = share(Math.max(0, LAST - 364), LAST);
@@ -185,7 +179,7 @@ function insights(F) {
   const top = Object.entries(byI).sort((x, y) => y[1] - x[1])[0], pu = purchaseValue(ids, LAST - 27, LAST);
   if (top)   out.push({ tone: "warn", text: "Waste cost " + pct(pu ? sum(w28.map((x) => x[2])) / pu : 0, 1) + " of ingredient value received in 4 weeks, most from " + short(BYID[top[0]].name) });
   const bc = D.opt.budget_check;
-  if (bc) out.push({ tone: bc.month_total_php > bc.monthly_budget_php ? "bad" : "good", text: (bc.month_total_php > bc.monthly_budget_php ? "Plan is over the monthly budget" : "Plan is within the monthly budget") + " (" + pct(bc.month_total_php / bc.monthly_budget_php, 0) + ")" });
+  if (bc) out.push({ tone: bc.month_total_php > bc.monthly_budget_php ? "bad" : "good", text: (bc.month_total_php > bc.monthly_budget_php ? "Estimated month total is over budget" : "Estimated month total is within budget") + " (" + pct(bc.month_total_php / bc.monthly_budget_php, 0) + ")" });
   return out;
 }
 
@@ -207,9 +201,9 @@ function tiles(F) {
     tip: "Estimated cost of the selected ingredient order plan for the next 14 days, using recorded ingredient costs. It is not actual spending." });
   const bc = D.opt.budget_check;
   if (bc) out.push({ value: pct(bc.month_total_php / bc.monthly_budget_php, 0), label: "Of the month's budget", tone: bc.month_total_php > bc.monthly_budget_php * 0.9 ? "warn" : "good",
-    tip: "Estimated monthly purchase-plan cost (" + peso(bc.month_total_php) + ") compared with the monthly budget (" + peso(bc.monthly_budget_php) + "). This is a plan estimate, not money already spent." });
+    tip: "Estimated month total if the current plan is followed: recorded purchases so far plus estimated future supplier orders and market buys. Recorded purchases use standard ingredient cost, not invoice totals." });
   const use = sum(ids.map((id) => sum(D.series[id].use.slice(LAST - 27)) * BYID[id].cost)), staff = sum(ids.map((id) => sum(D.series[id].off.slice(LAST - 27)) * BYID[id].cost));
-  if (use > 0) out.push({ value: pct(staff / use, 0), label: "Staff & other kitchen use, 4 weeks", tip: "Recorded ingredient use not matched to dishes sold, including staff meals. " + peso(staff) + " at standard ingredient cost, or this share of all recorded use; not money spent on meals." });
+  if (use > 0) out.push({ value: pct(staff / use, 0), label: "Staff meals and other kitchen use, 4 weeks", tip: "Recorded ingredient use not matched to dishes sold, including staff meals. " + peso(staff) + " at standard ingredient cost, or this share of all recorded use; not money spent on meals." });
   return out;
 }
 
@@ -254,7 +248,7 @@ export function TodayPage({ F }) {
           ) : <div className="empty">Nothing needs attention today.</div>}
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>Key insights</h2></div>
+          <div className="ph"><h2>Key insights</h2><span className="note-inline">Recent 4 weeks and current plan · sales/waste through {fiso(LAST)}</span></div>
           <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
         </div>
         <OrdersThisWeek F={F} />

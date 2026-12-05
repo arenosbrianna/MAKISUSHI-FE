@@ -3,9 +3,9 @@ import { MODEL_NAMES } from "../lib/constants.js";
 
 const modelName = (name) => MODEL_NAMES[name] || String(name || "Not available").replaceAll("_", " ");
 const weeklyCandidates = [
-  ["HW", "Holt-Winters", "Follows weekly use and recent direction"],
-  ["SES", "SES", "Uses recent demand to estimate near-term use"],
-  ["SARIMA", "SARIMA", "Looks for repeating patterns in past demand"],
+  ["HW", "Holt-Winters · seasonal pattern", "Uses recurring weekly patterns and recent direction"],
+  ["SES", "SES · recent level", "Uses recent demand to estimate near-term use"],
+  ["SARIMA", "SARIMA · repeating patterns", "Looks for repeating patterns in past demand"],
 ];
 const monthlyModelNames = {
   HW_MONTHLY: "Holt-Winters monthly",
@@ -16,8 +16,8 @@ const monthlyModelNames = {
   HW_EXT: "Daily Holt-Winters",
   SES_EXT: "Daily simple smoothing (SES)",
   SARIMA_EXT: "Daily SARIMA",
-  SARIMA_MONTHLY: "Monthly SARIMA",
-  SES_MONTHLY: "Monthly SES",
+  SARIMA_MONTHLY: "Monthly seasonal pattern (SARIMA)",
+  SES_MONTHLY: "Monthly simple smoothing (SES)",
 };
 const date = (value) => {
   if (!value) return "Date unavailable";
@@ -59,14 +59,14 @@ export function ModelsPage() {
           <div className="model-card-head"><h3>Weekly forecast</h3><span>Selected</span></div>
           <strong>{modelName(currentWeekly)}</strong>
           <p>Next 14 days · data through {date(weekly.train_end)}</p>
-          <div className="model-candidate-label">14-day model · checked monthly</div>
+          <div className="model-candidate-label">14-day forecast · checked monthly when new data arrives</div>
           <div className="model-candidates">{weeklyCandidates.map(([key, label, hint]) => <span key={key} title={hint} className={currentWeekly === key ? "current" : ""}>{label}{currentWeekly === key ? " · in use" : ""}</span>)}</div>
           {weeklyRows.length ? <div className="weekly-model-chart">
             <div className="weekly-model-chart-head">
               {actionCheck ? `Current monthly check · ${weeklyCheck.month}` : "Past-year comparison"}
               <small>{actionCheck
-                ? "14-day forecast · 12 rolling starts · lower error is better"
-                : "20 perishables · 7 Sep 2025 to 8 Sep 2026 · cost-weighted error · lower is better"}</small>
+                ? "12 past forecast starts · lower % means closer to actual use"
+                : "20 perishable ingredients · 7 Sep 2025 to 8 Sep 2026 · lower % means closer to actual use"}</small>
             </div>
             {[...weeklyRows].sort((a, b) => a.wmape - b.wmape).map((row) => {
               const selected = actionCheck ? row.model === weeklyPicked : row.selected;
@@ -85,14 +85,14 @@ export function ModelsPage() {
             </div>;
             })}
             <small className="weekly-model-chart-foot">{actionCheck
-              ? "A switch needs all 4 checks: at least 1 percentage point less overall error, lower typical error than the simple baseline, better in 16 of 24 weekly blocks, and better on a majority of ingredients. " + weeklySelectionReason
+                      ? "A switch needs all 4 checks: at least 1 point less overall error, closer than the simple baseline, better in 16 of 24 weekly tests, and closer on more than half of the ingredients. " + weeklySelectionReason
               : weeklySelectionReason}</small>
           </div> : <p className="weekly-model-empty">No weekly model comparison is available yet.</p>}
           <div className="model-checks">
             <div><b>1 point</b><span>less overall error</span></div>
-            <div><b>Beats both</b><span>current model and baseline</span></div>
-            <div><b>16 of 24</b><span>weekly blocks better</span></div>
-            <div><b>More than half</b><span>of ingredients better</span></div>
+            <div><b>Beats both</b><span>current model and simple baseline</span></div>
+            <div><b>16 of 24</b><span>weekly tests closer</span></div>
+            <div><b>More than half</b><span>of ingredients closer</span></div>
           </div>
           <small>All 4 checks must pass to switch. Otherwise, it keeps the current model.</small>
         </article>
@@ -100,11 +100,11 @@ export function ModelsPage() {
           <div className="model-card-head"><h3>12-month forecast</h3><span>{monthly ? "In use" : "Unavailable"}</span></div>
           <strong>{monthly ? (monthly.model === "HW_MONTHLY" ? "Holt-Winters monthly" : modelName(monthly.model)) : "No model loaded"}</strong>
           <p>For monthly budgeting · prepared {monthly ? date(monthly.prepared || monthly.origin) : "date unavailable"}</p>
-          <div className="model-candidate-label">Forecast refreshes weekly with new data · model comparison runs monthly on the first retrain with new data. The selected model forecasts the next 12 months.</div>
+          <div className="model-candidate-label">The 12-month forecast refreshes weekly. Models are compared once a month, on the first weekly refresh that has new data. The selected model is used for the full 12-month forecast.</div>
           {comparison?.rows?.length ? <details className="model-compare">
             <summary>{rollingMonthly ? "Latest monthly model check" : "Historical model comparison"}</summary>
             <p>{rollingMonthly
-              ? "Money-weighted error over 12 months · " + (comparison.origins?.length || 0) + " rolling forecast starts · a challenger must improve by 0.5 points and be better for most ingredients. " + monthlySelectionReason
+              ? "Past 12-month forecasts · " + (comparison.origins?.length || 0) + " test starts · lower % means closer to actual ingredient use. A new model must improve by at least 0.5 points overall and be closer for most ingredients. " + monthlySelectionReason
               : "Earlier tuning and test results only. The automatic monthly comparison will appear here after a new-data retrain."}</p>
             {!rollingMonthly ? <div className="model-chart-legend"><span><i className="tune" />Tuning year</span><span><i className="test" />Test year</span></div> : null}
             <div className="model-chart" role="group" aria-label="12-month forecast error comparison. Lower bars mean smaller forecast errors.">

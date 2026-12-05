@@ -66,6 +66,8 @@ export function seasonImpact(fromIdx, toIdx) {
     return { n, v: B > 0 ? A / B - 1 : null };
   };
   const open = []; for (let i = real; i <= last; i++) if (!(f[i] & 8)) open.push(i);
+  const summerDays = open.filter((i) => seasonOfDay(i).key === "summer").length;
+  const otherSeasonDays = open.length - summerDays;
   const out = groups.map((g) => {
     const sm = mean(open.filter((i) => seasonOfDay(i).key === "summer").map((i) => g.a[i])), rest = mean(open.filter((i) => seasonOfDay(i).key !== "summer").map((i) => g.a[i]));
     const perDay = mean(open.map((i) => g.a[i])) || 0;
@@ -73,7 +75,7 @@ export function seasonImpact(fromIdx, toIdx) {
     const rain = lift(g.a, (i) => XT.rain && XT.rain[i] != null && XT.rain[i] >= RAIN_DAY);
     // too few sales to measure anything (desserts sell about 0.2 units a day in 2026); about one unit a day (mango shakes and juice) is small but measurable
     const thin = g.unit === "units" && perDay < 0.5;
-    return { key: g.key, label: g.label, unit: g.unit, perDay, thin, summer: sm !== null && rest ? sm / rest - 1 : null, summerAvg: sm, restAvg: rest,
+    return { key: g.key, label: g.label, unit: g.unit, perDay, thin, summer: sm !== null && rest ? sm / rest - 1 : null, summerAvg: sm, restAvg: rest, summerDays, otherSeasonDays,
       hot: hot.v, hotN: hot.n, cool: cool.v, coolN: cool.n, rain: rain.v, rainN: rain.n };
   });
   const res = { D, from: REAL_POS_FROM, fromIdx: real, toIdx: last, days: open.length, hotDays: open.filter((i) => hi[i] != null && hi[i] >= HOT_DAY).length, groups: out, by: Object.fromEntries(out.map((g) => [g.key, g])) };

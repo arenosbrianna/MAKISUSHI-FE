@@ -57,7 +57,7 @@ export function Controls() {
 
   return (
     <>
-      {use.period && slicer(<>Period <Info t={`Exact dates covered: ${fd(period.a, true)} to ${fd(period.b, true)}.`} /></>, (
+      {use.period && slicer(<>{S.page === "inv" ? "History period" : "Period"} <Info t={`Exact dates covered: ${fd(period.a, true)} to ${fd(period.b, true)}.`} /></>, (
         <select id="f-period" value={periodCur} onChange={(e) => onPeriod(e.target.value)}>
           <optgroup label="Recent">
             {rangeChoices().map((r) => <option key={r[0]} value={"d:" + r[0]}>{SHORTS[r[0]] ? "Last " + SHORTS[r[0]] : "All data"}</option>)}

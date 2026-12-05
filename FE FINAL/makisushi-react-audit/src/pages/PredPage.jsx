@@ -12,7 +12,6 @@ import { SEASONS, seasonOfIso, nextSeason, seasonImpact, HOT_DAY, RAIN_DAY} from
 import { weatherRecs } from "./recommend.js";
 import { useApp } from "../AppContext.js";
 import { MODEL_NAMES, LR_BAND } from "../lib/constants.js";
-import { UploadForecastPanel } from "./UploadPanels.jsx";
 
 const classOf = (id) => (D.upload.prof[id] && D.upload.prof[id].c) || "";
 const TABS = [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]];
@@ -44,7 +43,7 @@ export function PredPage({ F }) {
 }
 
 function NextTwoWeeks({ F, tabbar }) {
-  const { up, set } = useApp();
+  const { set } = useApp();
   const E = D.engine, ids = F.map((i) => i.id), single = F.length === 1;
   const f = (v) => (single ? qty(v, F[0].uom) : peso(v));
   const c = (id) => (single ? 1 : BYID[id].cost);
@@ -108,8 +107,8 @@ function NextTwoWeeks({ F, tabbar }) {
   const stores = ["chilled", "frozen"].map((st) => [st, ids.filter((id) => BYID[id].store === st)]).filter(([, l]) => l.length);
   const topRows = rows.slice(0, 8).map((r) => [r.i.name, single ? r.d14 : r.d14 * r.i.cost, r.i.id]);
   const amountBasis = single
-    ? `Amounts are in ${F[0].uom} of ${F[0].name}.`
-    : "Amounts for multiple ingredients are peso values at standard ingredient cost, so different units can be combined; they are not purchase spending.";
+    ? `Recipe quantities are shown in ${F[0].uom} of ${F[0].name}. The purchase plan adjusts for expected preparation loss.`
+    : "Menu recipe quantities for multiple ingredients are valued in pesos at standard ingredient cost, so different units can be combined. This is not purchase spending; the order plan adjusts for expected preparation loss.";
   const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? "past range " + (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
 
   // the forecast as a four-part message a manager can act on: what is expected, how far it can be off,
@@ -140,7 +139,7 @@ function NextTwoWeeks({ F, tabbar }) {
       </div>
       <div className="grid canvas">
         <div className="panel c8">
-          <div className="ph"><h2>Expected ingredient use{single ? " · " + F[0].name : " (₱ at standard cost)"}</h2>
+          <div className="ph"><h2>Expected menu ingredient demand{single ? " · " + F[0].name : " (₱ at standard cost)"}</h2>
             <Info t={`${amountBasis} ${single ? "Shaded band: the model's 80% forecast interval for this ingredient. It is not a guarantee." : r1 ? `Shaded band: the historical range for this group; actual use fell within it in ${r1.inside} of ${r1.n} past periods. It is not a guarantee.` : "Shaded band: historical range where available."} Dotted lines: paydays and holidays.`} /></div>
           <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
           <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--warn)"]]} />
@@ -156,7 +155,7 @@ function NextTwoWeeks({ F, tabbar }) {
             notes={topRows.map((r) => confNote(r[2]))} label="Biggest expected use" labelWidth={130} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>By supplier, next {n14} days</h2><Info t="Expected ingredient use valued at standard ingredient cost. This is the share of forecast use by supplier, not purchase spending or an order amount." /></div>
+          <div className="ph"><h2>Forecast demand by supplier, next {n14} days</h2><Info t="Menu ingredient demand valued at standard ingredient cost. This is its share of forecast demand, not purchase spending or an order amount." /></div>
           <Donut items={supItems} fmt={kpeso} legendUnit="peso" center={kpeso(supTotal)} sub="total use" size="auto" label="Forecast ingredient-use value by supplier" />
         </div>
       </div>
@@ -179,7 +178,7 @@ function ByIngredient({ F }) {
   return (
     <div className="grid canvas">
       <div className="panel c12">
-        <div className="ph"><h2>Expected use by ingredient: last 3 weeks and next {n14} days</h2></div>
+        <div className="ph"><h2>Menu ingredient demand by ingredient: last 3 weeks and next {n14} days</h2></div>
         <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
           {rows.length ? rows.map((r) => (
             <button key={r.i.id} type="button" className="fcard" data-t={"Historical range over " + n14 + " days, based on past actual use"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
@@ -209,8 +208,8 @@ function YearAhead({ F, S, set, tabbar }) {
   const c = (id) => (single ? 1 : BYID[id].cost);
   const f = (v) => (single ? qty(v, F[0].uom) : peso(v));
   const amountBasis = single
-    ? `Amounts for ${F[0].name} are shown in ${F[0].uom}.`
-    : "Amounts for multiple ingredients are valued in pesos at standard ingredient cost; this is comparison value, not purchase spending.";
+    ? `Menu recipe quantities for ${F[0].name} are shown in ${F[0].uom}. The order plan adjusts for expected preparation loss.`
+    : "Menu recipe quantities for multiple ingredients are valued in pesos at standard ingredient cost; this is comparison value, not purchase spending. The order plan adjusts for expected preparation loss.";
   // the monthly model forecasts recipe demand (the warehouse forecast_qty), shown as it is at the standard cost;
   // the history is drawn on the same basis (use x yield)
   const qk = (id, k) => (L.qty[id] && L.qty[id][k]) || 0;
@@ -276,7 +275,7 @@ function YearAhead({ F, S, set, tabbar }) {
       <div className="grid canvas">
         <div className="panel c8">
           <div className="ph">
-            <h2>Expected ingredient use through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+(L.prepared || L.origin).slice(8, 10)} {MON[+(L.prepared || L.origin).slice(5, 7) - 1]} {(L.prepared || L.origin).slice(0, 4)}</small></h2>
+            <h2>Menu ingredient demand through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+(L.prepared || L.origin).slice(8, 10)} {MON[+(L.prepared || L.origin).slice(5, 7) - 1]} {(L.prepared || L.origin).slice(0, 4)}</small></h2>
             <Info t={`${amountBasis} The forecast is compared with recorded use; shaded ranges describe past forecast accuracy, not a guarantee.`} />
             <div className="rangepick noprint">
               <label>From <b>{mlabel(L.months[m0])}</b><input type="range" min={0} max={11} step={1} value={m0} aria-label="First month" onChange={(e) => { const v = +e.target.value; set({ lr0: v, lr1: Math.max(v, m1) }); }} /></label>
@@ -320,13 +319,13 @@ function YearAhead({ F, S, set, tabbar }) {
           </div>
         </div>
         <div className="panel c7">
-          <div className="ph"><h2>Expected use by ingredient, {rangeText}</h2></div>
+          <div className="ph"><h2>Menu ingredient demand by ingredient, {rangeText}</h2></div>
           <div className="tablewrap">
             <table>
               <thead><tr><th>Ingredient</th><th className="n" data-t="Forecast quantity over the selected months, in the unit shown for each ingredient.">Expected use</th><th className="n" data-t="Average forecast quantity per calendar month, in the ingredient's unit.">Per month</th><th className="n" data-t="Peso value of the forecast quantity at standard ingredient cost; this is not purchase spending.">Forecast value (₱)</th><th className="n" data-t="Estimated value range based on how far forecasts missed at this horizon, valued at standard ingredient cost. It is not a guarantee.">Historical range</th></tr></thead>
               <tbody>
                 {rows.length ? rows.map((r) => (
-                  <tr key={r.i.id} className="click" onClick={() => set({ sel: r.i.id, ing: r.i.id })}>
+                  <tr key={r.i.id} className="click" tabIndex={0} aria-label={`View forecast for ${r.i.name}`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set({ sel: r.i.id, ing: r.i.id }); } }} onClick={() => set({ sel: r.i.id, ing: r.i.id })}>
                     <td><b>{r.i.name}</b></td>
                     <td className="n">{qty(r.tot, r.i.uom)}</td>
                     <td className="n">{qty(r.per, r.i.uom)}</td>
@@ -390,7 +389,7 @@ function ImpactPanel({ from, to }) {
   const cols = [["hot", "Hot days", "vs usual weekday"], ["cool", "Cool days", "vs usual weekday"], ["rain", "Rainy days", "vs usual weekday"], ["summer", "Summer", "vs rest of year"]];
   return (
     <div className="panel c5">
-      <div className="ph"><h2>Does the weather change sales?</h2><span className="note-inline">{fd(imp.fromIdx, true)} to {fd(imp.toIdx, true)}</span></div>
+      <div className="ph"><h2>Sales and ingredient use observed on hot or rainy days</h2><span className="note-inline">{fd(imp.fromIdx, true)} to {fd(imp.toIdx, true)}</span></div>
       <div className="tablewrap fitc">
         <table className="heattbl">
           <thead><tr><th></th>{cols.map(([k, l, s]) => <th key={k} className="n">{l}<small>{s}</small></th>)}</tr></thead>
@@ -399,14 +398,14 @@ function ImpactPanel({ from, to }) {
               <tr key={k}>
                 <td><b>{g.label}</b></td>
                 {cols.map(([c]) => (
-                  <td key={c} className="n" style={{ background: g.thin || g[c] === null || g[c] === undefined ? "#F8FAFC" : liftColor(g[c]) }}><b>{g.thin || g[c] === null || g[c] === undefined ? "–" : spct(g[c])}</b></td>
+                  <td key={c} className="n" data-t={c === "summer" ? `${g.summerDays} open summer days vs ${g.otherSeasonDays} open days in the rest of the year. Past comparison only; it does not show that season caused sales to change.` : `${g[c + "N"] || 0} open days in this weather group. Past comparison only; it does not show that weather caused sales to change.`} style={{ background: g.thin || g[c] === null || g[c] === undefined ? "#F8FAFC" : liftColor(g[c]) }}><b>{g.thin || g[c] === null || g[c] === undefined ? "–" : spct(g[c])}</b></td>
                 ))}
               </tr>
             ); })}
           </tbody>
         </table>
       </div>
-      <div className="legend" style={{ marginTop: 6 }}><span><i style={{ background: "rgba(16,185,129,.45)" }} />sells more</span><span><i style={{ background: "rgba(245,158,11,.45)" }} />sells less</span><span>Hot: {HOT_DAY} °C or more · Cool: under 33 °C · Rainy: {RAIN_DAY} mm or more</span></div>
+      <div className="legend" style={{ marginTop: 6 }}><span><i style={{ background: "rgba(16,185,129,.45)" }} />sells more</span><span><i style={{ background: "rgba(245,158,11,.45)" }} />sells less</span><span>Hot: {HOT_DAY} °C or more · Cool: under 33 °C · Rainy: {RAIN_DAY} mm or more</span><span>Past comparisons show patterns, not causes; hover a result for the number of days.</span></div>
     </div>
   );
 }
@@ -424,8 +423,8 @@ function WeatherPanels({ S, set }) {
   for (let i = wa; i <= wb; i++) if (y[i] !== null && XT.hi[i] !== null) pairs.push([XT.hi[i], y[i], i]);
   const r = pearson(pairs.map((q) => q[0]), pairs.map((q) => q[1]));
   const mean = (arr) => (arr.length ? sum(arr) / arr.length : null);
-  const yAll = y.slice(wa, wb + 1).filter((z) => z !== null), yBase = mean(yAll) || 0;
   const days = (fn) => { const o = []; for (let i = wa; i <= wb; i++) if (!(XT.f[i] & 8) && fn(i)) o.push(i); return o; };
+  const yBase = mean(days((i) => true).map((i) => y[i]).filter((z) => z !== null)) || 0;
   const eff = (label, idxs) => { const v = idxs.map((i) => y[i]).filter((z) => z !== null); return { label, n: v.length, v: v.length ? mean(v) - yBase : null }; };
   // each day of the week against the average day (Saturday and Sunday are not lumped together: Saturday sells about
   // like an average day, Sunday and Monday are the slowest); paydays and holidays against the same weekday in the nearby weeks
@@ -439,13 +438,16 @@ function WeatherPanels({ S, set }) {
 
   // calendar months: average heat index and busy-ness (each day relative to its own year's average)
   const yrMean = {};
-  for (let i = wa; i <= wb; i++) { const yy = dateOf(i).getUTCFullYear(); (yrMean[yy] || (yrMean[yy] = [])).push(a[i]); }
+  for (let i = wa; i <= wb; i++) {
+    if (XT.f[i] & 8 || a[i] === null || a[i] === undefined) continue;
+    const yy = dateOf(i).getUTCFullYear(); (yrMean[yy] || (yrMean[yy] = [])).push(a[i]);
+  }
   Object.keys(yrMean).forEach((k) => { yrMean[k] = mean(yrMean[k]) || 1; });
   const mH = Array.from({ length: 12 }, () => []), mD = Array.from({ length: 12 }, () => []);
   for (let i = wa; i <= wb; i++) {
     const d = dateOf(i), m = d.getUTCMonth();
     if (XT.hi[i] !== null) mH[m].push(XT.hi[i]);
-    if (!(XT.f[i] & 8)) mD[m].push(a[i] / yrMean[d.getUTCFullYear()] * 100);
+    if (!(XT.f[i] & 8) && a[i] !== null && a[i] !== undefined && yrMean[d.getUTCFullYear()]) mD[m].push(a[i] / yrMean[d.getUTCFullYear()] * 100);
   }
   const hv = mH.map((v) => mean(v)), dv = mD.map((v) => mean(v));
   const hvOk = hv.filter((v) => v !== null), hmn = hvOk.length ? Math.min(...hvOk) : 0, hmx = hvOk.length ? Math.max(...hvOk) : 1;
@@ -476,11 +478,11 @@ function WeatherPanels({ S, set }) {
         </div>
       </div>
       <div className="panel c8">
-        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="Daily ingredient use as a percentage of the year's average daily use on open days. 100% means average; 120% means 20% more use; 80% means 20% less. With all years selected, each day's use is compared with its own year's average. This describes past use, not a forecast." /></div>
+        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="This compares net sales in pesos on open days with that year's average open-day sales. 100% means the usual daily amount; 120% means 20% more sales; 80% means 20% less. With all years selected, each month is compared with its own year's average. This describes past sales; weather did not necessarily cause the difference." /></div>
         <HeatChart labelWidth={145} rowH={44} cols={MON} rows={[
           { name: "Feels like °C", cells: hv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no heat data`) : cellOf(heatHex((v - hmn) / (hmx - hmn || 1)), v.toFixed(0), `${MON[m]}: average heat index ${v.toFixed(1)} °C`))) },
           { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rain" : "Cool", MON[m] + ": " + s.label); }) },
-          { name: "Use (% of yearly avg)", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no use data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0) + "%", `${MON[m]}: average daily ingredient use was ${v.toFixed(0)}% of the yearly average; 100% is average, above 100% is more, below 100% is less`))) },
+          { name: "Sales vs usual day", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0) + "%", `${MON[m]}: average net sales on open days were ${v.toFixed(0)}% of the year's average open-day sales; 100% is usual, above 100% is more, below 100% is less`))) },
         ]} />
       </div>
     </>

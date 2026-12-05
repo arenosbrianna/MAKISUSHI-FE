@@ -5,6 +5,8 @@ Supabase `dw` schema through a small Node server, so the database password never
 
 ## Run it
 
+This directory is the React app used by the Vercel deployment. The repository-root `src/dss` tree is a separate, inactive copy; edit this directory for the deployed dashboard.
+
 1. `npm install`
 2. Copy `.env.example` to `.env` (already done locally) and check `DATABASE_URL`.
 3. `npm run build` to build the app into `dist/`
@@ -20,7 +22,7 @@ then open http://localhost:5173.
 - Not in the database, so configured or fetched separately:
   - `BUDGET_LOW` / `BUDGET_HIGH` in `.env` (only the Base budget is stored in the database).
   - Heat index: Open-Meteo archive (Quezon City, 2 pm each day). No key needed.
-- Loyverse CSV uploads are read in the browser and stored only in that browser's local storage.
+- Daily data is refreshed through the configured external upload workflow. CSV upload controls are not available inside this dashboard.
 
 ## Notes
 
@@ -42,7 +44,7 @@ solver status) is left to Chapter 4 and is no longer in the dashboard.
   (followed or not, quantity really ordered; waste and stockout days are read from the records once the week is over).
   The table's foreign key to the dish-level plan was dropped (migration `drop_fk_recommendation_outcome_to_dish_plan`,
   approved) so rows can be keyed to the ingredient plan; the server checks each row against the loaded plan instead.
-  The sign-in is still client-side, so the endpoint is not protected: run it on a trusted network only.
+  The app uses a server-checked signed session cookie; tracking API requests require an active session.
 
 ## Update 2026-11-19 (second round)
 

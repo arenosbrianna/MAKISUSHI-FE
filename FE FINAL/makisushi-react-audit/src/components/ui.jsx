@@ -33,6 +33,21 @@ export function TipLayer() {
       if (cell) { show(e, cell.dataset.t); return; }
       tip.hidden = true;
     };
+    const onFocusIn = (e) => {
+      const info = e.target && e.target.closest && e.target.closest(".info");
+      if (info && info.dataset.tip) {
+        const r = info.getBoundingClientRect();
+        show({ clientX: r.left, clientY: r.bottom }, info.dataset.tip);
+      }
+    };
+    const onKeyDown = (e) => {
+      const info = e.target && e.target.closest && e.target.closest(".info");
+      if (info && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault(); e.stopPropagation();
+        const r = info.getBoundingClientRect();
+        show({ clientX: r.left, clientY: r.bottom }, info.dataset.tip);
+      } else if (e.key === "Escape") tip.hidden = true;
+    };
     // touch screens: a tap on an "i" button shows its text under the button; a tap anywhere else hides it
     const onTap = (e) => {
       const info = e.target && e.target.closest && e.target.closest(".info");
@@ -46,7 +61,9 @@ export function TipLayer() {
     };
     document.addEventListener("mousemove", onMove);
     document.addEventListener("click", onTap, true);
-    return () => { document.removeEventListener("mousemove", onMove); document.removeEventListener("click", onTap, true); };
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => { document.removeEventListener("mousemove", onMove); document.removeEventListener("click", onTap, true); document.removeEventListener("focusin", onFocusIn); document.removeEventListener("keydown", onKeyDown, true); };
   }, []);
   return <div className="tip" ref={ref} hidden />;
 }

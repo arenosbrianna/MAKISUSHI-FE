@@ -217,7 +217,7 @@ export function HBars({ items, w, marks, axis, fmt, shade, color, click, onRow, 
   const rightPad = Math.max(marks ? 56 : 36, values ? Math.round(Math.max(0, ...data.map((d) => d.lab.length)) * (phone ? 5.6 : 6.2)) + 14 : 16);
   return (
     <div className={fill ? "cwrap" : "hbars"}>
-      <div className="rc" style={{ height: H, minHeight: fill ? 6 + n * 13 + 30 : undefined }}>
+      <div className="rc" role="img" aria-label={label || "Horizontal bar chart"} style={{ height: H, minHeight: fill ? 6 + n * 13 + 30 : undefined }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart layout="vertical" data={data} margin={{ top: 6, right: rightPad, left: 0, bottom: 24 }} barCategoryGap="30%">
             <XAxis type="number" domain={[0, mx]} tick={TICK} tickLine={false} axisLine={false} tickFormatter={tf(axis || num)}
@@ -237,6 +237,9 @@ export function HBars({ items, w, marks, axis, fmt, shade, color, click, onRow, 
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {click && onRow && <div className="chart-a11y-controls" aria-label={`Choose an item from ${label || "the chart"}`}>
+        {items.map((item) => <button key={item[2] ?? item[0]} type="button" onClick={() => onRow(item[2])}>{item[0]}</button>)}
+      </div>}
     </div>
   );
 }
@@ -257,7 +260,7 @@ export function StackH({ items, series, fmt, axis, label, labelWidth: lw0 = 150,
   const nt = niceTicks(Math.max(0, ...data.map((d) => d.tot)) * 1.12, 4);
   return (
     <div className="cwrap">
-      <div className="rc" style={{ height: 6 + n * 26 + 30, minHeight: 6 + n * 13 + 30 }} aria-label={label}>
+      <div className="rc" role="img" aria-label={label} style={{ height: 6 + n * 26 + 30, minHeight: 6 + n * 13 + 30 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart layout="vertical" data={data} margin={{ top: 6, right: 64, left: 0, bottom: 24 }} barCategoryGap="30%">
             <XAxis type="number" domain={[0, nt.max]} ticks={phone ? [0, nt.max] : nt.ticks} interval={0} tick={TICK} tickLine={false} axisLine={false} tickFormatter={tf(axis || num)} />
@@ -274,6 +277,9 @@ export function StackH({ items, series, fmt, axis, label, labelWidth: lw0 = 150,
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {onRow && <div className="chart-a11y-controls" aria-label={`Choose an item from ${label}`}>
+        {items.map((item) => <button key={item[1]} type="button" onClick={() => onRow(item[1])}>{item[0]}</button>)}
+      </div>}
       <div className="legend">{series.map((s, j) => <span key={j}><i style={{ background: s.color }} />{s.name}</span>)}</div>
     </div>
   );
