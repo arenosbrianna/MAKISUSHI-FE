@@ -148,7 +148,6 @@ function NextTwoWeeks({ F, tabbar }) {
           <div className="ph"><h2>What to expect</h2><Info t={`${amountBasis} ${r14 ? `Historical range: actual use fell within it in ${r14.inside} of ${r14.n} comparable periods in the past year. It is a guide, not a guarantee.` : "Not enough comparable past periods to measure a historical range."}`} /></div>
           <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
         </div>
-        {up && <UploadForecastPanel up={up} />}
         <div className="panel c8">
           <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t={`Most expected use in the next 14 days. ${amountBasis} The range beside each ingredient is based on actual use compared with past forecasts; it is a guide, not a guarantee. Click one to focus on it.`} /></div>
           <HBars items={topRows} fmt={single ? (v) => qty(v, F[0].uom) : (v) => peso(v)} axis={single ? num : kpeso} click onRow={(id) => set({ sel: +id, ing: +id })}

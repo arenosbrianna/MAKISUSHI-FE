@@ -69,7 +69,6 @@ export default function App() {
   const [status, setStatus] = useState({ loading: true, error: null });
   const [signedIn, setSignedIn] = useState(wasSignedIn);
   const [S, setS] = useState(initialState);
-  const up = null;   // data comes from the daily upload form (n8n), not from this page
   const [toastMsg, setToastMsg] = useState(null);
   const exp = useRef({});
   const msgs = useRef({});

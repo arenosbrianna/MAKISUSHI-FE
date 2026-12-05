@@ -177,7 +177,6 @@ export function SalesPage({ F }) {
         </Kpis>
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-        {up && <UploadSalesPanel up={up} />}
         {tab === "overview" && (
           <>
             <div className="panel c8">
