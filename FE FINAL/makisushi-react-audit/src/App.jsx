@@ -90,6 +90,7 @@ export default function App() {
   const [status, setStatus] = useState({ loading: true, error: null });
   const [signedIn, setSignedIn] = useState(wasSignedIn);
   const [S, setS] = useState(initialState);
+  const [navExpanded, setNavExpanded] = useState("");
   const [toastMsg, setToastMsg] = useState(null);
   const exp = useRef({});
   const msgs = useRef({});
@@ -126,14 +127,16 @@ export default function App() {
   }, []);
   const goto = useCallback((page) => {
     set({ page, cat: "", chan: "" });
+    setNavExpanded(SUBTABS[page] ? page : "");
     try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
-  }, [set]);
+  }, [set, setNavExpanded]);
 
   const openTab = useCallback((page, key, value) => {
     set({ page, [key]: value, cat: "", chan: "" });
+    setNavExpanded(page);
     try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
-  }, [set]);
+  }, [set, setNavExpanded]);
 
   // sign out: forget the sign-in and show the login page; the next sign-in loads the data again
   const signOut = useCallback(() => {
@@ -219,12 +222,15 @@ export default function App() {
                   {PAGES.filter((p) => p[2] === g).map((p) => {
                     const sub = SUBTABS[p[0]], cur = p[0] === S.page, curTab = tabOf(p[0], S);
                     return (
-                      <div key={p[0]} className={"nav-entry" + (cur ? " cur" : "")}>
-                        <button className="nav-item" title={p[1]} aria-current={cur ? "page" : undefined} onClick={() => goto(p[0])}>
-                          <Icon name={p[0]} /><span>{NAVN[p[0]]}</span>{sub ? <i className="nav-caret" aria-hidden="true" /> : null}
-                        </button>
+                      <div key={p[0]} className={"nav-entry" + (cur ? " cur" : "") + (navExpanded === p[0] ? " open" : "")}>
+                        <div className="nav-main">
+                          <button className="nav-item" title={p[1]} aria-current={cur ? "page" : undefined} onClick={() => goto(p[0])}>
+                            <Icon name={p[0]} /><span>{NAVN[p[0]]}</span>
+                          </button>
+                          {sub && <button type="button" className="nav-toggle" aria-label={`${navExpanded === p[0] ? "Collapse" : "Expand"} ${NAVN[p[0]]} pages`} aria-expanded={navExpanded === p[0]} aria-controls={`nav-sub-${p[0]}`} onClick={() => setNavExpanded((v) => v === p[0] ? "" : p[0])}><i className="nav-caret" aria-hidden="true" /></button>}
+                        </div>
                         {sub && (
-                          <div className="nav-sub">
+                          <div className="nav-sub" id={`nav-sub-${p[0]}`}>
                             {sub.list.map(([v, l]) => (
                               <button key={v} className="nav-subitem" aria-current={cur && curTab === v ? "true" : undefined} onClick={() => openTab(p[0], sub.key, v)}>{l}</button>
                             ))}
@@ -239,7 +245,10 @@ export default function App() {
             <div className="nav-acct"><AccountMenu user="Admin" onSignOut={signOut} onOpenModels={() => goto("models")} /></div>
           </nav>
           <div className="pbi-main">
-          {SUBTABS[S.page] && <div className="phone-subnav noprint" aria-label="Sub-pages">{SUBTABS[S.page].list.map(([v, l]) => <button key={v} aria-current={tabOf(S.page, S) === v ? "true" : undefined} onClick={() => openTab(S.page, SUBTABS[S.page].key, v)}>{l}</button>)}</div>}
+          {SUBTABS[S.page] && <details className="phone-subnav noprint">
+            <summary>{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}<i className="phone-subnav-caret" aria-hidden="true" /></summary>
+            <div className="phone-subnav-options" role="group" aria-label="Sub-pages">{SUBTABS[S.page].list.map(([v, l]) => <button key={v} aria-current={tabOf(S.page, S) === v ? "true" : undefined} onClick={(e) => { openTab(S.page, SUBTABS[S.page].key, v); e.currentTarget.closest("details").open = false; }}>{l}</button>)}</div>
+          </details>}
           {Object.values(filtersFor(S)).some(Boolean) && <div className="pbi-slicers noprint" id="filters" aria-label="Filters"><Controls F={F} /></div>}
           <main className="pbi-page" id="main">
             <div className="pagehead">

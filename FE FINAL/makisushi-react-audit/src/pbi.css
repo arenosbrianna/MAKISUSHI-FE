@@ -701,14 +701,19 @@ tr.click:hover td { background: #F8FAFC; }
 .report .rep-n { display: none; }
 .report .rep-p th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* side navigation: sub-pages open on hover and stay open on the current page; the account sits at the bottom */
+/* side navigation: sub-pages expand from the caret; the account sits at the bottom */
 .pbi-nav { overflow: visible; gap: 0; }
 .pbi-nav .nav-top { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .pbi-nav .nav-entry { display: flex; flex-direction: column; }
-.pbi-nav .nav-caret { margin-left: auto; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .6; transition: transform .15s; }
-.pbi-nav .nav-entry:hover .nav-caret, .pbi-nav .nav-entry.cur .nav-caret { transform: rotate(225deg); }
+.pbi-nav .nav-main { display: flex; align-items: center; min-width: 0; }
+.pbi-nav button.nav-item { flex: 1 1 auto; width: auto; min-width: 0; }
+.pbi-nav button.nav-toggle { flex: none; display: grid; place-items: center; width: 26px; height: 32px; margin-right: 3px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #C7D2EE; cursor: pointer; }
+.pbi-nav button.nav-toggle:hover { background: rgba(255, 255, 255, .09); color: #FFFFFF; }
+.pbi-nav button.nav-toggle:focus-visible { outline: 2px solid #F59E0B; outline-offset: 1px; }
+.pbi-nav .nav-caret { width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .8; transition: transform .15s; }
+.pbi-nav .nav-entry.open .nav-caret { transform: rotate(225deg); }
 .pbi-nav .nav-sub { display: none; flex-direction: column; gap: 1px; padding: 2px 0 6px 31px; }
-.pbi-nav .nav-entry:hover .nav-sub, .pbi-nav .nav-entry:focus-within .nav-sub, .pbi-nav .nav-entry.cur .nav-sub { display: flex; }
+.pbi-nav .nav-entry.open .nav-sub { display: flex; }
 .pbi-nav button.nav-subitem { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: #C7D2EE; font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
 .pbi-nav button.nav-subitem:hover { background: rgba(255, 255, 255, .09); color: #FFFFFF; }
 .pbi-nav button.nav-subitem[aria-current="true"] { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
@@ -722,9 +727,9 @@ tr.click:hover td { background: #F8FAFC; }
 .pagehead .subname { font-size: 13px; font-weight: 600; color: var(--muted); padding: 2px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E5E7EB; }
 @media (max-width: 1180px) {
   .pbi-nav .nav-entry { position: relative; }
-  .pbi-nav .nav-caret { display: none; }
-  .pbi-nav .nav-sub, .pbi-nav .nav-entry.cur .nav-sub { display: none; }
-  .pbi-nav .nav-entry:hover .nav-sub, .pbi-nav .nav-entry:focus-within .nav-sub { display: flex; position: absolute; left: calc(100% - 2px); top: 0; z-index: 60; padding: 6px; min-width: 190px; background: #14275F; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .3); }
+  .pbi-nav .nav-toggle { position: absolute; right: -3px; bottom: 1px; width: 19px !important; height: 19px !important; margin: 0 !important; background: #14275F !important; }
+  .pbi-nav .nav-sub { position: absolute; left: calc(100% - 2px); top: 0; z-index: 60; padding: 6px; min-width: 190px; background: #14275F; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .3); }
+  .pbi-nav .nav-entry.open .nav-sub { display: flex; }
   .pbi-nav .acct-name, .pbi-nav .acct-caret { display: none; }
   .pbi-nav .acct-menu { left: 0; width: 190px; }
 }
@@ -894,18 +899,24 @@ tr.click:hover td { background: #F8FAFC; }
   .pbi-nav { position: static; display: block; width: 100%; padding: 4px 6px; }
   .pbi-nav .nav-top { display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; gap: 2px; }
   .pbi-nav .nav-group { flex-direction: row; gap: 2px; margin: 0; }
-  .pbi-nav .nav-h, .pbi-nav .nav-sep, .pbi-nav .nav-caret, .pbi-nav .nav-acct { display: none; }
+  .pbi-nav .nav-h, .pbi-nav .nav-sep, .pbi-nav .nav-toggle, .pbi-nav .nav-acct { display: none; }
   .pbi-nav .nav-entry { flex-direction: row; }
   .pbi-nav button.nav-item { padding: 8px 10px; }
   .pbi-nav .nav-entry:hover .nav-sub, .pbi-nav .nav-entry:focus-within .nav-sub { display: none; }
   .pbi-nav .nav-entry.cur .nav-sub { display: none; }
+  .phone-subnav { display: block !important; padding: 6px 10px 0; }
+  .phone-subnav > summary { display: flex; align-items: center; justify-content: space-between; width: max-content; min-width: 150px; gap: 12px; padding: 6px 12px; border: 1px solid #CBD5E1; border-radius: 999px; background: #FFFFFF; color: var(--accent); font-size: 12.5px; font-weight: 650; cursor: pointer; list-style: none; }
+  .phone-subnav > summary::-webkit-details-marker { display: none; }
+  .phone-subnav-caret { width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+  .phone-subnav[open] .phone-subnav-caret { transform: rotate(225deg); }
+  .phone-subnav-options { display: none; gap: 6px; overflow-x: auto; padding: 6px 0 0; }
+  .phone-subnav[open] .phone-subnav-options { display: flex; }
   .pagehead { flex-wrap: wrap; }
   .pagehead .pagedesc { margin-left: 0; max-width: 100%; white-space: normal; flex-basis: 100%; }
-  .phone-subnav { display: flex !important; }
 }
-.phone-subnav { display: none; gap: 6px; overflow-x: auto; padding: 6px 10px 0; }
-.phone-subnav button { flex: none; font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid #CBD5E1; background: #fff; color: var(--accent); }
-.phone-subnav button[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.phone-subnav { display: none; }
+.phone-subnav-options button { flex: none; font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid #CBD5E1; background: #fff; color: var(--accent); }
+.phone-subnav-options button[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 @media (max-width: 760px) {
   .tablewrap { overflow-x: auto !important; max-width: 100%; }
   .pbi-page .pb-head .kpis { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 8px; }
