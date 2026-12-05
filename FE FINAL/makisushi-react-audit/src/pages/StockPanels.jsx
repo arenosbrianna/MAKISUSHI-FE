@@ -62,7 +62,12 @@ export function TrimPanel({ F, cls = "c5" }) {
   );
 }
 
-const DEMAND_OPTIONS = [[0.8, "20% less"], [1, "As forecast"], [1.2, "20% more"], [1.4, "40% more"]];
+const DEMAND_OPTIONS = [
+  [0.8, "20% less · Quiet week"],
+  [1, "As forecast"],
+  [1.2, "20% more · Busy weekend"],
+  [1.4, "40% more · Holiday rush"],
+];
 
 export function RiskPanels({ F }) {
   const { S, set } = useApp();
@@ -91,14 +96,14 @@ export function RiskPanels({ F }) {
   return (
     <>
       <section className="panel c8 stock-forecast-panel" aria-label="Stock forecast">
-        <div className="ph"><h2>Projected stock · Next {days} days</h2><Info t="Expected stock at the end of each day after use and planned purchases." /></div>
+        <div className="ph"><h2>Projected stock · Next {days} days</h2><Info t="Expected stock at the end of each day after use and planned purchases. Demand scenarios adjust forecast ingredient use and keep planned deliveries the same." /></div>
         <div className="risk-ctl">
           <label>Ingredient
             <select id="selIng" value={sel.id} onChange={(e) => set({ sel: +e.target.value })}>
               {F.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
           </label>
-          <label>Demand
+          <label>Demand vs. forecast
             <select value={S.wi} onChange={(e) => set({ wi: +e.target.value })}>
               {DEMAND_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
