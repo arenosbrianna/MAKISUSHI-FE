@@ -100,11 +100,12 @@ export function ModelsPage() {
           <div className="model-card-head"><h3>12-month forecast</h3><span>{monthly ? "In use" : "Unavailable"}</span></div>
           <strong>{monthly ? (monthly.model === "HW_MONTHLY" ? "Holt-Winters monthly" : modelName(monthly.model)) : "No model loaded"}</strong>
           <p>For monthly budgeting · prepared {monthly ? date(monthly.prepared || monthly.origin) : "date unavailable"}</p>
+          <div className="model-candidate-label">Forecast refreshes weekly with new data · model comparison runs monthly on the first retrain with new data. The selected model forecasts the next 12 months.</div>
           {comparison?.rows?.length ? <details className="model-compare">
-            <summary>{rollingMonthly ? "Compare " + comparison.rows.length + " monthly models" : "Compare tested methods"}</summary>
+            <summary>{rollingMonthly ? "Latest monthly model check" : "Historical model comparison"}</summary>
             <p>{rollingMonthly
               ? "Money-weighted error over 12 months · " + (comparison.origins?.length || 0) + " rolling forecast starts · a challenger must improve by 0.5 points and be better for most ingredients. " + monthlySelectionReason
-              : "Lower error is better. The tuning year selected the model; the test year checks it on unseen data."}</p>
+              : "Earlier tuning and test results only. The automatic monthly comparison will appear here after a new-data retrain."}</p>
             {!rollingMonthly ? <div className="model-chart-legend"><span><i className="tune" />Tuning year</span><span><i className="test" />Test year</span></div> : null}
             <div className="model-chart" role="group" aria-label="12-month forecast error comparison. Lower bars mean smaller forecast errors.">
               {[...comparison.rows].sort((a, b) =>
