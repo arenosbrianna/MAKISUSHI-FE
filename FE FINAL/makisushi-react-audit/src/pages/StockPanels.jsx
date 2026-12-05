@@ -96,7 +96,10 @@ export function RiskPanels({ F }) {
   return (
     <>
       <section className="panel c8 stock-forecast-panel" aria-label="Stock forecast">
-        <div className="ph"><h2>Projected stock · Next {days} days</h2><Info t="Expected stock at the end of each day after use and planned purchases. Demand scenarios adjust forecast ingredient use and keep planned deliveries the same." /></div>
+        <div className="ph stock-forecast-head">
+          <div className="stock-forecast-title"><h2>Projected stock</h2><span>Next {days} days</span></div>
+          <Info t="Expected stock at the end of each day after use and planned purchases. Demand scenarios adjust forecast ingredient use and keep planned deliveries the same." />
+        </div>
         <div className="risk-ctl">
           <label>Ingredient
             <select id="selIng" value={sel.id} onChange={(e) => set({ sel: +e.target.value })}>
