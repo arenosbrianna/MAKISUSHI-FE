@@ -347,36 +347,6 @@ function PrioritySwitch({ set }) {
   );
 }
 
-function StockLevelControl({ rows, selectedIndex, set, owner }) {
-  const [previewIndex, setPreviewIndex] = useState(selectedIndex);
-  const lastCommitted = useRef(selectedIndex);
-  useEffect(() => {
-    setPreviewIndex(selectedIndex);
-    lastCommitted.current = selectedIndex;
-  }, [selectedIndex]);
-  const commit = (value) => {
-    const index = Math.max(0, Math.min(rows.length - 1, Number(value)));
-    setPreviewIndex(index);
-    if (lastCommitted.current === index) return;
-    lastCommitted.current = index;
-    set({ planRun: rows[index].run.id });
-  };
-  return (
-    <>
-      <label className="wi-l"><b>{levelLabel(rows[previewIndex]?.run.level ?? rows[selectedIndex].run.level)}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
-      <div className="wi-scale">
-        <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={previewIndex}
-          onChange={(e) => setPreviewIndex(+e.target.value)}
-          onPointerUp={(e) => commit(e.currentTarget.value)}
-          onKeyUp={(e) => commit(e.currentTarget.value)}
-          onBlur={(e) => commit(e.currentTarget.value)}
-          aria-label="Stock-coverage planning target" />
-        <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
-      </div>
-    </>
-  );
-}
-
 // What each service level from 80% to 99% would have changed over the past year, and the switch that loads that level's
 // 14-day plan from the warehouse. A higher level runs out less but wastes more; up to 88% it wastes less than before.
 function ServiceLevelPanel({ set }) {
@@ -385,14 +355,29 @@ function ServiceLevelPanel({ set }) {
   const H = SL.historical, cur = D.opt.run_id, owner = D.opt.owner;
   const rows = runs.map((r) => ({ run: r, bt: levelBacktest(r.level) })).filter((r) => r.bt);
   const selIdx = Math.max(0, rows.findIndex((r) => r.run.id === cur));
-  const now = rows[selIdx], bt = owner && D.opt.bt ? D.opt.bt : now.bt;
+  const [previewIdx, setPreviewIdx] = useState(selIdx);
+  const [previewing, setPreviewing] = useState(false);
+  const lastCommitted = useRef(owner ? -1 : selIdx);
+  useEffect(() => {
+    setPreviewIdx(selIdx);
+    setPreviewing(false);
+    lastCommitted.current = owner ? -1 : selIdx;
+  }, [selIdx, owner]);
+  const commitPreview = (value) => {
+    const index = Math.max(0, Math.min(rows.length - 1, Number(value)));
+    if (lastCommitted.current === index) return;
+    lastCommitted.current = index;
+    set({ planRun: rows[index].run.id });
+  };
+  const now = rows[previewIdx], bt = owner && !previewing && D.opt.bt ? D.opt.bt : now.bt;
+  const lbl = levelLabel(owner && !previewing ? D.opt.service : now.run.level);
   const base = rows.find((r) => Math.abs(r.run.level - 0.8) < 1e-9) || rows[0];
   const chg = (x, y) => Math.round(Math.abs(x / y - 1) * 100);
   const within = bt.expiry <= H.expiry;
   const x = rows.map((r) => levelLabel(r.run.level));
   const dEp = bt.episodes - base.bt.episodes, dEx = bt.expiry - base.bt.expiry;
-  const shown = rows.filter((r, k) => k === selIdx || [0.8, 0.84, 0.88, 0.9, 0.94, 0.98, 0.99].some((l) => Math.abs(r.run.level - l) < 1e-9));
-  const barCol = (v, k, over) => (k === selIdx && !owner ? "var(--accent)" : over ? "#CC7A2E" : "#6B85C9");
+  const shown = rows;
+  const barCol = (v, k, over) => (k === previewIdx && (!owner || previewing) ? "var(--accent)" : over ? "#CC7A2E" : "#6B85C9");
   const firstOver = rows.find((r) => r.bt.expiry > H.expiry);
   return (
     <>
@@ -404,7 +389,7 @@ function ServiceLevelPanel({ set }) {
             <thead><tr><th>Stock-buffer setting</th><th className="n" data-t="Count of times an ingredient ran out in the replay; not the number of days without stock.">Run-out events</th><th className="n" data-t="Estimated value of ingredients that expired during the one-year replay, at standard ingredient cost.">Estimated expiry cost</th><th className="n" data-t="One-year replay estimate: planned purchase cost + emergency-purchase cost and premium − the change in stock value (ending minus starting) + estimated lost margin. Compare plans; this is not an actual bill or a guarantee of future spending.">Estimated net cost</th></tr></thead>
             <tbody>
               {shown.map((r) => (
-                <tr key={r.run.id} className={"click" + (r.run.id === cur ? " sel" : "")} onClick={() => set({ planRun: r.run.id })}>
+                <tr key={r.run.id} className={"click" + (r.run.id === rows[previewIdx].run.id ? " sel" : "")} onClick={() => set({ planRun: r.run.id })}>
                   <td><b>{levelLabel(r.run.level)}</b></td>
                   <td className="n">{num(r.bt.episodes)}</td>
                   <td className={"n " + (r.bt.expiry <= H.expiry ? "" : "t-bad")}>{peso(r.bt.expiry)}</td>
@@ -418,7 +403,16 @@ function ServiceLevelPanel({ set }) {
       </div>
       <div className="panel c6 whatif">
         <div className="ph"><h2>Stock-coverage planning target</h2><Info t="This percentage sets the stock buffer to aim for. It is a planning goal, not a promise that demand will be covered." /></div>
-        <StockLevelControl rows={rows} selectedIndex={selIdx} set={set} owner={owner} />
+        <label className="wi-l"><b>{lbl}</b>{owner && !previewing ? <small> · owner priority loaded</small> : null}</label>
+        <div className="wi-scale">
+          <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={previewIdx}
+            onChange={(e) => { setPreviewIdx(+e.target.value); setPreviewing(true); }}
+            onPointerUp={(e) => commitPreview(e.currentTarget.value)}
+            onKeyUp={(e) => commitPreview(e.currentTarget.value)}
+            onBlur={(e) => commitPreview(e.currentTarget.value)}
+            aria-label="Stock-coverage planning target" />
+          <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
+        </div>
         <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Lower or equal expiry cost" : "Higher expiry cost than before"}</Chip></div>
         <dl className="facts">
           <dt data-t="Number of ingredient run-out events in the past-year replay; one event is not the same as one day without stock.">Run-out events</dt><dd><b>{num(bt.episodes)}</b> <small>historical {num(H.episodes)}</small></dd>
