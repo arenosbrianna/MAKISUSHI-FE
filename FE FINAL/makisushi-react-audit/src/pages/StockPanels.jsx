@@ -116,7 +116,7 @@ export function RiskPanels({ F }) {
           <>
             <div className={`banner stock-forecast-summary ${tone}`}><strong>{title}</strong>{action && <span>{action}</span>}</div>
             <div className="stock-forecast-chart">
-              <ComboChart x={dates} h={145} xInterval={Math.max(0, Math.ceil(days / 5) - 1)} yfmt={(value) => qty(value, sel.uom)}
+              <ComboChart x={dates} h={145} leftAxisWidth={60} xInterval={Math.max(0, Math.ceil(days / 5) - 1)} yfmt={(value) => qty(value, sel.uom)}
                 lines={[{ vals: out.withp, name: "Projected stock", color: "var(--accent)" }]} />
             </div>
           </>

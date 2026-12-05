@@ -74,7 +74,7 @@ export function MiniForecast({ x, act, fc, lo, hi, todayIdx, fmt }) {
 }
 
 // Bar + line combination (the original "chart" function). Lines can have a low-high band and be areas.
-export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shade, right = false, yfmt, y2fmt, refs = [], yband, xInterval }) {
+export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shade, right = false, yfmt, y2fmt, refs = [], yband, xInterval, leftAxisWidth = 46 }) {
   const n = x.length;
   const data = x.map((label, i) => {
     const row = { x: label };
@@ -102,7 +102,7 @@ export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shad
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 12, right: usesRight ? 46 : 10, left: 0, bottom: 6 }}>
           <XAxis dataKey="x" tick={TICK} interval={xInterval ?? every} minTickGap={6} tickLine={false} axisLine={{ stroke: "var(--line)" }} height={26} />
-          <YAxis yAxisId="l" width={46} tick={TICK} tickLine={false} axisLine={false} domain={nt ? [0, nt.max] : [0, "auto"]} ticks={nt ? nt.ticks : undefined} interval={nt ? 0 : undefined} tickFormatter={tf(yfmt || num)} />
+          <YAxis yAxisId="l" width={leftAxisWidth} tick={TICK} tickLine={false} axisLine={false} domain={nt ? [0, nt.max] : [0, "auto"]} ticks={nt ? nt.ticks : undefined} interval={nt ? 0 : undefined} tickFormatter={tf(yfmt || num)} />
           {usesRight && <YAxis yAxisId="r" orientation="right" width={46} tick={TICK} tickLine={false} axisLine={false} domain={[0, "auto"]} tickFormatter={tf(y2fmt || num)} />}
           <Tooltip content={<TipBox metas={metas} />} cursor={{ fill: "transparent" }} isAnimationActive={false} />
           {shade && <ReferenceArea yAxisId="l" x1={x[shade[0]]} x2={x[Math.max(shade[0], shade[1] - 1)]} fill="var(--warn-soft)" fillOpacity={0.75} ifOverflow="extendDomain"
