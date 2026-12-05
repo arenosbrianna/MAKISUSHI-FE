@@ -946,3 +946,15 @@ td.sig small { display: block; margin-top: 2px; text-align: center; }
 
 .metric-explanation { flex: none; margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
 .pb-head > .metric-explanation { flex-basis: 100%; }
+
+.plan-budget-context { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.plan-budget-amounts { margin: 8px 0; }
+.plan-budget-amounts > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.plan-budget-amounts dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.plan-budget-result { margin: 4px 0 8px; font-weight: 700; }
+.plan-monthly-budget .plan-budget-context { margin-top: 8px; }
+.supplier-cost-breakdown { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.supplier-cost-breakdown h3 { margin: 0 0 8px; font-size: 13px; }
+.supplier-cost-breakdown .donut { justify-content: center; gap: 6px; }
+.supplier-cost-breakdown .donut ul { flex: 1 1 100%; }
+.supplier-cost-breakdown .donut li b { white-space: nowrap; }

@@ -589,7 +589,7 @@ export function CorrelationBar({ r }) {
 
 // Ring or full pie of 2 to 5 parts (the original "donut")
 // size="auto" fits the ring to the card it sits in (so the card has no empty space); a number is a fixed size in pixels
-export function Donut({ items, pie, colors, fmt, center, sub, label, size = 140, counts }) {
+export function Donut({ items, pie, colors, fmt, center, sub, label, size = 140, counts, showValues = false }) {
   const auto = size === "auto";
   const box = useRef(null);
   const [dim, setDim] = useState(null);
@@ -608,6 +608,7 @@ export function Donut({ items, pie, colors, fmt, center, sub, label, size = 140,
   const pal = colors || PAL;
   const tot = items.reduce((s, i) => s + i[1], 0) || 1;
   const data = items.map((i, k) => ({ name: i[0], v: i[1], color: pal[k % pal.length] }));
+  const formatValue = showValues ? (fmt || num) : counts ? num : null;
   return (
     <div className={"donut" + (auto ? " auto" : "") + (stack ? " stack" : "")} ref={box}>
       <div style={{ position: "relative", width: size, height: size, flex: "none" }} role="img" aria-label={label}>
@@ -626,7 +627,7 @@ export function Donut({ items, pie, colors, fmt, center, sub, label, size = 140,
       </div>
       <ul>
         {data.map((d) => (
-          <li key={d.name}><i style={{ background: d.color }} /><span className="dn">{d.name}</span><b>{counts ? num(d.v) + " · " + (d.v / tot * 100).toFixed(0) + "%" : (d.v / tot * 100).toFixed(1) + "%"}</b></li>
+          <li key={d.name}><i style={{ background: d.color }} /><span className="dn">{d.name}</span><b>{formatValue && formatValue(d.v) + " · "}{(d.v / tot * 100).toFixed(counts ? 0 : 1)}%</b></li>
         ))}
       </ul>
     </div>

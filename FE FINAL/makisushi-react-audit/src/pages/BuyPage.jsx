@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { D, M, LAST, BYID, fiso, fd, dtxt, idxOf, series, consumedValue, wk, nextDelivery, isWalkin, levelLabel, levelBacktest } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, daysTxt, sum, packQty } from "../lib/format.js";
-import { TabBar, BulletBar, Chip, Info, Kpi, Kpis, NoteTip } from "../components/ui.jsx";
-import { ComboChart, Donut, HBars } from "../components/Charts.jsx";
+import { Chip, Info, NoteTip } from "../components/ui.jsx";
+import { ComboChart, Donut } from "../components/Charts.jsx";
 import { ActionsView } from "./Recommendations.jsx";
 import { RecommendationsPanel } from "./Recommendations.jsx";
 import { PrepKpis, PrepTable } from "./PrepPanel.jsx";
@@ -82,7 +82,7 @@ export function PriceList({ F, exp }) {
 // the budget the spend is compared against: Low, Base (the plan's own) or High
 function BudgetSeg({ S, set }) {
   return (
-    <div className="seg noprint" id="budseg">
+    <div className="seg noprint" role="group" aria-label="Budget target scenario">
       {Object.keys(M.budget).map((k) => <button key={k} aria-pressed={S.scen === k} title={k + " budget " + peso(M.budget[k]) + " a month"} onClick={() => set({ scen: k })}>{k}</button>)}
     </div>
   );
@@ -102,21 +102,72 @@ function WeekSeg({ S, set }) {
 
 // The whole 14-day plan in one table: packs for each week, the quantity and the cost.
 // Orders are placed and ticked off week by week, in the "This week" and "Next week" views.
-// the value of the orders by supplier, as a ring with each supplier's share
-function SupplierDonut({ F, weeks, title }) {
-  const ids = new Set(F.map((i) => i.id)), by = {};
-  D.plan.filter((p) => weeks.includes(p.week) && ids.has(p.ing) && p.cost > 0 && BYID[p.ing]).forEach((p) => { const n = BYID[p.ing].supname || "Other"; by[n] = (by[n] || 0) + p.cost; });
-  const e = Object.entries(by).sort((x, y) => y[1] - x[1]), top = e.slice(0, 5), rest = sum(e.slice(5).map((x) => x[1]));
-  if (rest > 0) top.push(["Other", rest]);
-  if (!top.length) return null;
-  const tot = sum(e.map((x) => x[1])) || 1;
-  return <><div className="sub" style={{ marginTop: 10 }}>{title} · {kpeso(tot)}</div><HBars fill items={top.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (v / tot * 100).toFixed(0) + "%"} axis={kpeso} labelWidth={110} label={title} /></>;
+function SupplierDonut({ lines }) {
+  const bySupplier = new Map();
+  for (const line of lines) {
+    if (!(line.cost > 0)) continue;
+    const name = line.rule === "daily market buy" ? "Daily market buys" : BYID[line.ing]?.supname || "Other supplier";
+    bySupplier.set(name, (bySupplier.get(name) || 0) + line.cost);
+  }
+  const items = [...bySupplier].sort((a, b) => b[1] - a[1]);
+  return <section className="supplier-cost-breakdown">
+    <h3>Estimated cost by supplier</h3>
+    {items.length > 0 ? <Donut items={items} showValues fmt={(amount) => peso(amount, 2)}
+      label="Share of estimated order cost by supplier" center={peso(sum(items.map(([, amount]) => amount)))} sub="estimated total" size={140} />
+      : <p className="plan-budget-context">No orders in this view.</p>}
+  </section>;
+}
+
+function BudgetAmounts({ amounts }) {
+  return <dl className="plan-budget-amounts">
+    {amounts.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{peso(amount, 2)}</dd></div>)}
+  </dl>;
+}
+
+function PlanCosts({ F, week, S, set }) {
+  const ids = new Set(F.map((i) => i.id));
+  const lines = D.plan.filter((p) => (week ? p.week === week : p.week === 1 || p.week === 2) && ids.has(p.ing));
+  const estimated = sum(lines.map((p) => p.cost));
+  const monthlyTarget = M.budget[S.scen], target = wk(monthlyTarget) * (week ? 1 : 2);
+  const difference = Math.round((target - estimated) * 100) / 100;
+  const start = idxOf(M.plan_start) + (week === 2 ? 7 : 0);
+  const period = week ? `Week ${week}` : "14-day plan";
+  const end = start + (week ? 6 : 13);
+  const check = D.opt.budget_check;
+  return <aside className="panel c4 plan-costs" aria-label="Purchasing budget and supplier breakdown">
+    <div className="ph">
+      <h2>Budget comparison</h2>
+      <Info t="The weekly target comes from the selected monthly budget. Low, Base and High change the budget target for comparison." />
+    </div>
+    <p className="plan-budget-context">{period} · {fd(start, true)} to {fd(end, true)}</p>
+    <BudgetSeg S={S} set={set} />
+    <BudgetAmounts amounts={[
+      [S.sup || S.store ? "Estimated cost for filtered orders" : "Estimated order cost", estimated],
+      [week ? "Weekly budget target" : "14-day budget target", target],
+    ]} />
+    <p className={`plan-budget-result ${difference < 0 ? "t-bad" : difference > 0 ? "t-good" : ""}`}>
+      {difference === 0 ? "At the budget target" : `${peso(Math.abs(difference), 2)} ${difference > 0 ? "under" : "over"} the target`}
+    </p>
+    {(S.sup || S.store) && <p className="plan-budget-context">The budget target covers all ingredients.</p>}
+    {check && week !== 2 && <details className="more-list plan-monthly-budget">
+      <summary>Monthly budget details</summary>
+      <p className="plan-budget-context">{monthName(check.month)} · All ingredients · Includes plan week 1</p>
+      <BudgetAmounts amounts={[
+        ["Month-to-date purchase value", check.month_to_date_php],
+        ["Week 1 estimated supplier orders", check.planned_orders_php],
+        ["Week 1 estimated market buys", check.market_buy_php],
+        ["Estimated total after week 1", check.month_total_php],
+        ["Monthly budget target", monthlyTarget],
+      ]} />
+    </details>}
+    <SupplierDonut lines={lines} />
+  </aside>;
 }
 
 function FourteenDayPlan({ F, S, set, exp }) {
   const { toast } = useApp();
   const msgBy = Object.fromEntries(supplierMessages(F, 1).map((m) => [m.sup, m]));
-  const idset = new Set(F.map((i) => i.id)), cmpBud = M.budget[S.scen], bc = D.opt.budget_check;
+  const idset = new Set(F.map((i) => i.id));
   const lines = {};
   D.plan.filter((p) => idset.has(p.ing) && BYID[p.ing]).forEach((p) => { (lines[p.ing] || (lines[p.ing] = { i: BYID[p.ing], w: {} })).w[p.week] = p; });
   const all = Object.values(lines);
@@ -153,7 +204,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
     );
   }).filter(Boolean);
   exp.current.plan14 = [...expRows, ["Total", "", "", "", "", "", Math.round(total)]];
-  const bud14 = 2 * wk(cmpBud);   // two weeks of the weekly budget (the monthly budget x 12 / 52, to the nearest ₱100), as on the Overview
+
   return (
     <div className="grid canvas">
       <div className="panel c8" id="p-order14">
@@ -170,14 +221,7 @@ function FourteenDayPlan({ F, S, set, exp }) {
         {hiddenN || S.allrows ? <button className="linkbtn noprint" onClick={() => set({ allrows: !S.allrows })}>{S.allrows ? "Show only ingredients to order" : "Show " + hiddenN + " with no order needed"}</button> : null}
         <NoteTip t={'The plan covers 14 days and is redone every week. Choose "This week" or "Next week" to place orders.'} />
       </div>
-      <div className="panel c4">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="The bars compare estimated order cost, using recorded ingredient costs, with the selected budget. The switch changes the comparison target, not the recommended orders." /></div>
-        <BulletBar value={total} target={bud14} big={peso(total)} sub={"14-day plan vs 14-day budget " + peso(bud14)} fmt={kpeso} />
-        {bc && <BulletBar value={bc.month_total_php} target={cmpBud} big={peso(bc.month_total_php)} sub={monthName(bc.month) + " so far + this week's orders vs monthly budget " + peso(cmpBud)} fmt={kpeso} />}
-        <SupplierDonut F={F} weeks={[1, 2]} title="Spend by supplier, 14 days" />
-        {bc && <div className="note">{peso(cmpBud - bc.month_total_php) + " left in " + monthName(bc.month)}</div>}
-        <NoteTip t="This month's purchases, market buys and planned orders all count." />
-      </div>
+      <PlanCosts F={F} week={0} S={S} set={set} />
     </div>
   );
 }
@@ -187,8 +231,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
   const { toast } = useApp();
   const [, bump] = useState(0);
   if (S.week === 0) return <FourteenDayPlan F={F} S={S} set={set} exp={exp} />;
-  const idset = new Set(F.map((i) => i.id)), cmpBud = M.budget[S.scen], wkb = wk(cmpBud), bc = D.opt.budget_check;
-  const wkSpend = sum(D.plan.filter((p) => p.week === S.week && idset.has(p.ing)).map((p) => p.cost));
+  const idset = new Set(F.map((i) => i.id));
   const wkName = S.week === 1 ? "this week" : "next week";
   const arrive = (p) => {
     const d = D.deliveries.filter((x) => x[0] === p.ing && x[1] === p.week).sort((a, b) => (a[3] < b[3] ? -1 : 1))[0];
@@ -268,14 +311,6 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
     </button>
   ) : null;
 
-  // where the month's spend should be by the end of the plan's first week, if spending were even across the month
-  let pace = null;
-  if (bc) {
-    const y = +bc.month.slice(0, 4), m = +bc.month.slice(5, 7) - 1, dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
-    const endWk = new Date(Date.UTC(+M.plan_start.slice(0, 4), +M.plan_start.slice(5, 7) - 1, +M.plan_start.slice(8, 10) + 6));
-    const dayInMonth = endWk.getUTCMonth() === m ? endWk.getUTCDate() : dim;
-    pace = cmpBud * (dayInMonth / dim);
-  }
   return (
     <div className="grid canvas">
       <div className="panel c8" id="p-order">
@@ -292,15 +327,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
         </div>
         {toggle}
       </div>
-      <div className="panel c4">
-        <div className="ph"><h2>Budget</h2><BudgetSeg S={S} set={set} /><Info t="Bars show estimated order cost, using recorded ingredient costs, compared with this week's budget. The switch changes the comparison target, not the recommended orders." /></div>
-        <BulletBar value={wkSpend} target={wkb} big={peso(wkSpend)} sub={`This week vs weekly budget ${peso(wkb)}`} fmt={kpeso} />
-        {bc && <BulletBar value={bc.month_total_php} target={cmpBud} pace={pace} big={peso(bc.month_total_php)}
-          sub={`${monthName(bc.month)} so far + this week's orders vs monthly budget ${peso(cmpBud)}`} fmt={kpeso} />}
-        <SupplierDonut F={F} weeks={[S.week === 2 ? 2 : 1]} title="Spend by supplier, this week" />
-        {bc && <div className="note">{`${peso(cmpBud - bc.month_total_php)} left in ${monthName(bc.month)}`}</div>}
-        <NoteTip t="Black tick: the budget. Dashed line: an even pace of spending to the end of this week." />
-      </div>
+      <PlanCosts F={F} week={S.week} S={S} set={set} />
     </div>
   );
 }

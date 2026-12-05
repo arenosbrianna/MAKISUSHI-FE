@@ -145,7 +145,7 @@ function OrdersThisWeek({ F }) {
   ); };
   const open = () => { set({ btab: "plan", week: 1 }); goto("buy"); };
   return (
-    <div className="panel c5">
+    <div className="panel c4">
       <div className="ph">
         <h2>Orders this week</h2>
         {lines.length > 0 && <Chip cls="flat">{peso(total)}</Chip>}
@@ -244,7 +244,7 @@ export function TodayPage({ F }) {
         <OpsKpis F={F} />
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}>
-        <div className="panel c7">
+        <div className="panel c4">
           <div className="ph"><h2>Needs attention</h2><Chip cls={items.some((x) => x.lvl === "bad") ? "bad" : items.length ? "warn" : "good"}>{items.length ? [["bad", "act now"], ["warn", "watch"], ["tip", "tips"]].map(([l, w]) => [items.filter((x) => x.lvl === l).length, w]).filter((c) => c[0]).map((c) => c.join(" ")).join(" · ") : "All clear"}</Chip></div>
           {items.length ? (
             <>
@@ -253,15 +253,15 @@ export function TodayPage({ F }) {
             </>
           ) : <div className="empty">Nothing needs attention today.</div>}
         </div>
+        <div className="panel c4">
+          <div className="ph"><h2>Key insights</h2></div>
+          <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
+        </div>
         <OrdersThisWeek F={F} />
       </div>
       <details className="overview-more">
-        <summary>More trends and insights</summary>
+        <summary>Purchase and waste trends</summary>
         <div className="grid canvas tall overview-more-grid">
-          <div className="panel c12">
-            <div className="ph"><h2>Key insights</h2></div>
-            <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
-          </div>
         <div className="panel c6">
           <div className="ph"><h2>Ingredient purchases per {unit}</h2>{long && <AggSeg S={S} set={set} />}<Info t="Bars show the recorded value of ingredient purchases in each period, using standard ingredient cost. They are not total restaurant spending or confirmed supplier payments." /></div>
           <ComboChart x={wx} h={200} yfmt={kpeso} bars={[{ vals: wBuy, color: "var(--accent)", name: "Bought", fmt: peso }]} refs={unit === "week" ? [{ y: wkBudget, label: "", color: "var(--bad)" }] : unit === "month" ? [{ y: M.budget.Base, label: "", color: "var(--bad)" }] : []} />
