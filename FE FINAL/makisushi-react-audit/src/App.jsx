@@ -184,7 +184,7 @@ export default function App() {
             )}
           </div>
           {/* phones: the side navigation (and its account menu) is a row of icons, so Sign out sits here, at the top right */}
-          <div className="top-acct noprint"><AccountMenu user="Admin" onSignOut={signOut} /></div>
+          <div className="top-acct noprint"><AccountMenu user="Admin" onSignOut={signOut} onOpenModels={() => goto("models")} /></div>
         </header>
 
         <div className="pbi-body">
@@ -192,7 +192,7 @@ export default function App() {
             <div className="nav-top">
               {NAV_GROUPS.map((g) => (
                 <div className="nav-group" key={g}>
-                  {g === "Reports" ? <div className="nav-sep" /> : g === "Admin" ? null : <div className="nav-h">{g}</div>}
+                  {g === "Reports" ? <div className="nav-sep" /> : <div className="nav-h">{g}</div>}
                   {PAGES.filter((p) => p[2] === g).map((p) => {
                     const sub = SUBTABS[p[0]], cur = p[0] === S.page, curTab = tabOf(p[0], S);
                     return (
@@ -213,7 +213,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <div className="nav-acct"><AccountMenu user="Admin" onSignOut={signOut} /></div>
+            <div className="nav-acct"><AccountMenu user="Admin" onSignOut={signOut} onOpenModels={() => goto("models")} /></div>
           </nav>
           <div className="pbi-main">
           {SUBTABS[S.page] && <div className="phone-subnav noprint" aria-label="Sub-pages">{SUBTABS[S.page].list.map(([v, l]) => <button key={v} aria-current={tabOf(S.page, S) === v ? "true" : undefined} onClick={() => openTab(S.page, SUBTABS[S.page].key, v)}>{l}</button>)}</div>}

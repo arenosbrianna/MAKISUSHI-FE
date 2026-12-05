@@ -3,7 +3,7 @@ import { N } from "./model.js";
 
 // The DSS sections: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
-export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports", models: "Admin" };
+export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports", models: "Data models" };
 // ordered by the decision flow: act first, then what to watch, then what happened
 export const PAGES = [
   ["today", "Overview", "What to do"],
@@ -14,7 +14,7 @@ export const PAGES = [
   ["pred", "Forecast", "What to watch"],
   ["sales", "Sales & ingredient use", "What happened"],
   ["reports", "Reports", "Reports"],
-  ["models", "Admin", "Admin"],
+  ["models", "Data models", "Admin"],
 ];
 // the sub-pages of a page, shown under it in the side navigation: [state key, default, [value, label] ...]
 export const SUBTABS = {
@@ -32,7 +32,7 @@ export function tabOf(page, S) {
   const v = page === "buy" && S.btab === "orders" ? "plan" : S[sub.key];
   return sub.list.some((t) => t[0] === v) ? v : sub.def;
 }
-export const NAV_GROUPS = ["What to do", "What to watch", "What happened", "Reports", "Admin"];
+export const NAV_GROUPS = ["What to do", "What to watch", "What happened", "Reports"];
 
 // The three owner priorities, each at the Base budget of ₱87,000 a month, replayed on the past year.
 export const PRIORITIES = [
