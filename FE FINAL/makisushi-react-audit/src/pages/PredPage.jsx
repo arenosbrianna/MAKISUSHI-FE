@@ -15,7 +15,7 @@ import { MODEL_NAMES, LR_BAND } from "../lib/constants.js";
 import { UploadForecastPanel } from "./UploadPanels.jsx";
 
 const classOf = (id) => (D.upload.prof[id] && D.upload.prof[id].c) || "";
-const TABS = [["forecast", "14-day demand"], ["year", "Long-range demand"], ["weather", "Weather and calendar"]];
+const TABS = [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]];
 const HORIZONS = [[1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year"]];
 const mlabel = (ym) => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 // the "Not in the forecast" line of both What to expect panels, word for word the same: events the past use cannot show
@@ -40,6 +40,7 @@ export function PredPage({ F }) {
   const tabbar = <TabBar id="ptabs" list={TABS} value={tab} onChange={(v) => set({ ptab: v })} />;
   if (tab === "weather") return <><div className="pb-head">{tabbar}</div><div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div></>;
   if (tab === "year") return <YearAhead F={F} S={S} set={set} tabbar={tabbar} />;
+  if (tab === "byIng") return <ByIngredient F={F} tabbar={tabbar} />;
   return <NextTwoWeeks F={F} tabbar={tabbar} />;
 }
 
@@ -160,10 +161,6 @@ function NextTwoWeeks({ F, tabbar }) {
           <div className="ph"><h2>By supplier, next {n14} days</h2><Info t="Expected ingredient-use value by supplier, valued at standard ingredient cost. The percentage is each supplier's share of the total expected-use value; it is not the amount to order." /></div>
           <HBars fill items={supItems.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (supTotal ? (v / supTotal * 100).toFixed(0) : 0) + "%"} axis={kpeso} labelWidth={110} label="Expected use by supplier" />
         </div>
-        <details className="panel c12 forecast-details">
-          <summary>Individual ingredient forecasts</summary>
-          <ByIngredient F={F} />
-        </details>
       </div>
     </>
   );
@@ -182,9 +179,11 @@ function ByIngredient({ F }) {
     return { i, act, fc: fcv, lo, hi, d7: sum(f.y.slice(0, 7)), d14: sum(f.y.slice(0, n14)), conf: confidence(i.id) };
   }).filter((r) => r.d14 > 0).sort((p, q) => q.d14 * q.i.cost - p.d14 * p.i.cost);
   return (
-    <div className="forecast-ingredient-view">
-      <div className="ph"><h2>Ingredient use and forecast range</h2></div>
-      <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
+    <div className="grid canvas">
+      <div className="panel c12">
+        <div className="ph"><h2>Expected use by ingredient: last 3 weeks and next {n14} days</h2></div>
+        <p className="metric-explanation">{FORECAST_EXPLAIN}</p>
+        <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
           {rows.length ? rows.map((r) => (
             <button key={r.i.id} type="button" className="fcard" data-t={"Historical range over " + n14 + " days, based on past actual use"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
               <span className="fc-h"><b title={r.i.name}>{r.i.name.replace(/ \(.*\)$/, "")}</b><Chip cls={r.conf.cls}>{r.conf.label}</Chip></span>
@@ -194,6 +193,7 @@ function ByIngredient({ F }) {
           )) : <div className="empty">No forecast for these ingredients.</div>}
         </div>
         <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Historical range</span><span data-t="Based on past weighted weekly miss: up to 25% = High, over 25% to 40% = Medium, over 40% = Low. These labels describe past accuracy, not probability.">High / Medium / Low = past forecast accuracy</span></div>
+      </div>
     </div>
   );
 }
