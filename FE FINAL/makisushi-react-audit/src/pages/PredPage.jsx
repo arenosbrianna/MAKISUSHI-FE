@@ -273,7 +273,7 @@ function YearAhead({ F, S, set, tabbar }) {
         </Kpis>
         {tabbar}
       </div>
-      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+      <div className="grid canvas">
         <div className="panel c8">
           <div className="ph">
             <h2>Expected ingredient use through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
