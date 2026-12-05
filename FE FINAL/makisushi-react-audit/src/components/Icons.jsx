@@ -8,6 +8,7 @@ const PATHS = {
   pred: "M3 17l6-6 4 4 8-8 M15 7h6v6",
   sales: "M5 20V11 M11 20V4 M17 20v-7 M3 20h18",
   reports: "M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6",
+  models: "M4 5h16v14H4z M8 9h8 M8 12h5 M8 15h3 M16 15h.01",
   chart: "M5 20V11 M11 20V4 M17 20v-7 M3 20h18",
   tag: "M3 12V4h8l10 10-8 8z M7.5 8.5h.01",
   alert: "M12 4l9 16H3z M12 10v4 M12 17h.01",

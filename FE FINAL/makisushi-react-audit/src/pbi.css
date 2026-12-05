@@ -1038,6 +1038,37 @@ tr.click:hover td { background: #F8FAFC; }
 .metric-explanation { flex: none; margin: 0 0 8px; color: var(--muted); font-size: 12.5px; }
 .pb-head > .metric-explanation { flex-basis: 100%; }
 
+/* Admin model reference */
+.model-admin { align-content: start; }
+.model-admin .ph { align-items: center; gap: 8px; }
+.status-chip, .model-selected { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 9px; color: #14532D; background: #DCFCE7; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.model-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.model-summary > div, .model-horizons > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #FAFBFD; }
+.model-label { color: var(--muted); font-size: 11px; font-weight: 700; }
+.model-summary strong { color: var(--ink); font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.model-summary small, .model-horizons small { color: var(--muted); font-size: 11px; }
+.model-note { margin: 10px 0; color: #475569; font-size: 12px; line-height: 1.5; }
+.model-table-wrap { margin-top: 8px; }
+.model-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.model-table th, .model-table td { padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: left; }
+.model-table thead th { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.model-table tbody th { font-weight: 650; }
+.model-table tbody tr:last-child > * { border-bottom: 0; }
+.model-selected { margin-left: 7px; padding: 2px 7px; font-size: 10px; }
+.model-guides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
+.model-guides > div { display: flex; flex-direction: column; gap: 3px; color: #475569; font-size: 11px; line-height: 1.4; }
+.model-guides b { color: var(--ink); }
+.model-foot { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.model-horizons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.model-horizons > div { padding: 9px 11px; }
+.model-horizons span { color: var(--muted); font-size: 11px; }
+.model-horizons strong { font-size: 18px; }
+@media (max-width: 760px) {
+  .model-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .model-guides { grid-template-columns: 1fr; }
+  .monthly-model-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .plan-budget-context { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
 .plan-budget-amounts { margin: 8px 0; }
 /* A shared zero-based scale makes the cost and target lengths directly comparable. */

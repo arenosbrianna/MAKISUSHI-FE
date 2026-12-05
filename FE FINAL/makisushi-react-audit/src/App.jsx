@@ -15,6 +15,7 @@ import { BuyPage } from "./pages/BuyPage.jsx";
 import { TrackPage } from "./pages/TrackPage.jsx";
 import { TodayPage } from "./pages/TodayPage.jsx";
 import { ReportsPage } from "./pages/ReportsPage.jsx";
+import { ModelsPage } from "./pages/ModelsPage.jsx";
 import { Icon } from "./components/Icons.jsx";
 import { LoginPage } from "./login/LoginPage.jsx";
 import { AccountMenu } from "./login/AccountMenu.jsx";
@@ -158,6 +159,7 @@ export default function App() {
   let body;
   if (S.page === "sales") body = <SalesPage F={F} />;
   else if (S.page === "reports") body = <ReportsPage F={F} />;
+  else if (S.page === "models") body = <ModelsPage />;
   else if (S.page === "track") body = <TrackPage />;
   else if (!F.length) body = <div className="panel empty">No ingredients match these filters. Press Reset.</div>;
   else if (S.page === "today") body = <TodayPage F={F} />;

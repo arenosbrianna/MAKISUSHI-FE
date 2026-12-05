@@ -1,9 +1,9 @@
 // Page names, help text and fixed colours, copied from the original page.
 import { N } from "./model.js";
 
-// The eight sections of the DSS: Overview, Purchasing, Tracking, Expiry and waste,
+// The DSS sections: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
-export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports" };
+export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports", models: "Data models" };
 // ordered by the decision flow: act first, then what to watch, then what happened
 export const PAGES = [
   ["today", "Overview", "What to do"],
@@ -14,6 +14,7 @@ export const PAGES = [
   ["pred", "Forecast", "What to watch"],
   ["sales", "Sales & ingredient use", "What happened"],
   ["reports", "Reports", "Reports"],
+  ["models", "Data models", "Admin"],
 ];
 // the sub-pages of a page, shown under it in the side navigation: [state key, default, [value, label] ...]
 export const SUBTABS = {
@@ -31,7 +32,7 @@ export function tabOf(page, S) {
   const v = page === "buy" && S.btab === "orders" ? "plan" : S[sub.key];
   return sub.list.some((t) => t[0] === v) ? v : sub.def;
 }
-export const NAV_GROUPS = ["What to do", "What to watch", "What happened", "Reports"];
+export const NAV_GROUPS = ["What to do", "What to watch", "What happened", "Reports", "Admin"];
 
 // The three owner priorities, each at the Base budget of ₱87,000 a month, replayed on the past year.
 export const PRIORITIES = [
@@ -58,6 +59,7 @@ export const HEADS = {
   waste: ["Waste", "What to watch", "Where waste comes from (near-expiry alerts go to Telegram).", "Spoilage and expiry alerts"],
   sales: ["Sales & ingredient use", "What happened", "How busy the restaurant is and what the kitchen uses.", "Sales and ingredient-consumption monitoring"],
   reports: ["Reports", "Reports", "Ready-made reports to download or print for the owner, the kitchen and the suppliers.", "Reports"],
+  models: ["Data models", "Admin", "View the active weekly and monthly demand models, their fit windows, accuracy and selection status.", "Demand model information and selection status"],
 };
 
 // one fixed colour per year, never shared
