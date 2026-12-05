@@ -35,7 +35,6 @@ function LoadingNote() {
   return (
     <div className="panel empty" role="status">
       <b>Loading the dashboard data from Supabase… {sec} s</b>
-      <p className="note">The first load after the server starts reads every table and can take up to a minute and a half. After that, pages open at once.</p>
     </div>
   );
 }
