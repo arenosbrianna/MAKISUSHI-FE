@@ -1,0 +1,13 @@
+{
+  "window": "7 Sep 2025 to 8 Sep 2026",
+  "scope": "20 perishables",
+  "current": "HW",
+  "metric": "Peso-weighted weekly forecast error",
+  "switch_margin_points": 0.5,
+  "reason": "Holt-Winters stayed selected: SARIMA's error was 0.19 percentage points lower and SES was 0.11 points lower. Neither beat the 0.5-point switch threshold.",
+  "scores": [
+    { "model": "HW", "wmape": 0.23932680735831993, "selected": true },
+    { "model": "SES", "wmape": 0.23821806810194904, "selected": false },
+    { "model": "SARIMA", "wmape": 0.2373978524872115, "selected": false }
+  ]
+}

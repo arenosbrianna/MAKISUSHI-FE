@@ -418,6 +418,7 @@ async function buildFromSnapshot() {
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
     ext: { f, hi, rain, bts, ff }, engine, weeklyModelCheck, opt: optOut,
     upload: { sku, names, bom, prof }, isales, items,
+    weeklyModelComparison: readJson("weekly_model_comparison.json"),
     longRange,
     serviceLevels: readJson("service_levels.json"),
     planRuns: [...planRuns, ...prioRuns].map((r) => ({ id: r.id, owner: r.owner || null, bt: r.bt || null, level: r.level, policy: r.policy, purchase_php: r.purchase_php, status: r.status, objective: r.objective, budget_check: r.budget_check, plan: r.plan, deliveries: r.deliveries })),

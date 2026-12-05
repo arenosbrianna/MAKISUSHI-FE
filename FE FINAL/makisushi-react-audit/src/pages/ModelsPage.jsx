@@ -30,7 +30,8 @@ export function ModelsPage() {
   const weeklyCheck = D.weeklyModelCheck;
   const monthly = D.longRange;
   const currentWeekly = weekly.model;
-  const storedWeeklyRows = (D.mcmp || []).filter((r) => weeklyCandidates.some(([key]) => key === r.model));
+  const storedWeeklyComparison = D.weeklyModelComparison;
+  const storedWeeklyRows = storedWeeklyComparison?.scores || [];
   const weeklyRows = weeklyCheck?.scores?.length ? weeklyCheck.scores : storedWeeklyRows;
   const actionCheck = !!weeklyCheck?.scores?.length;
   const weeklyPicked = weeklyCheck?.chosen || currentWeekly;
@@ -38,7 +39,7 @@ export function ModelsPage() {
     ? weeklyCheck.switched
       ? `${modelName(weeklyPicked)} replaced the prior model after passing all 3 checks.`
       : `${modelName(weeklyPicked)} stayed in use; no challenger passed all 3 checks.`
-    : `The plan uses ${modelName(currentWeekly)}. This stored backtest is not the GitHub Actions selection record.`;
+    : storedWeeklyComparison?.reason || `The current plan uses ${modelName(currentWeekly)}; no model comparison is saved yet.`;
   const comparison = monthly?.comparison;
   const rollingMonthly = comparison?.mode === "rolling-origin";
   const maxError = Math.max(0.01, ...(comparison?.rows || []).flatMap((r) =>
@@ -61,16 +62,24 @@ export function ModelsPage() {
           <div className="model-candidate-label">14-day model · checked monthly</div>
           <div className="model-candidates">{weeklyCandidates.map(([key, label, hint]) => <span key={key} title={hint} className={currentWeekly === key ? "current" : ""}>{label}{currentWeekly === key ? " · in use" : ""}</span>)}</div>
           {weeklyRows.length ? <div className="weekly-model-chart">
-            <div className="weekly-model-chart-head">{actionCheck ? `GitHub Actions check · ${weeklyCheck.month}` : "Stored weekly backtest"}<small>{actionCheck ? "Peso-weighted error · lower is better" : "Average error across 20 perishables · lower is better"}</small></div>
+            <div className="weekly-model-chart-head">
+              {actionCheck ? `Current monthly check · ${weeklyCheck.month}` : "Past-year comparison"}
+              <small>{actionCheck
+                ? "14-day forecast · 12 rolling starts · lower error is better"
+                : "20 perishables · 7 Sep 2025 to 8 Sep 2026 · cost-weighted error · lower is better"}</small>
+            </div>
             {[...weeklyRows].sort((a, b) => a.wmape - b.wmape).map((row) => {
-              const selected = row.model === weeklyPicked;
+              const selected = actionCheck ? row.model === weeklyPicked : row.selected;
+              const score = Number(row.wmape);
               return <div key={row.model} className={`weekly-model-row${selected ? " selected" : ""}`}>
-              <span>{weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{selected ? " · selected" : ""}</span>
-              <div className="model-bar-track"><i className="tune" style={{ width: `${Math.max(2, row.wmape / weeklyMaxError * 100)}%` }} /></div>
-              <b>{(row.wmape * 100).toFixed(1)}%</b><small>{actionCheck && row.model !== weeklyCheck.current && Number.isFinite(row.wins_vs_current) ? `MASE ${row.mase.toFixed(2)} · ${row.wins_vs_current}/${weeklyCheck.weeks}` : `MASE ${row.mase.toFixed(2)}`}</small>
+                <span>{weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{selected ? " · selected" : ""}</span>
+                <div className="model-bar-track"><i className="tune" style={{ width: `${Math.max(2, score / weeklyMaxError * 100)}%` }} /></div>
+                <b>{(score * 100).toFixed(actionCheck ? 1 : 2)}%</b>
             </div>;
             })}
-            <small className="weekly-model-chart-foot">{actionCheck ? weeklySelectionReason : weeklySelectionReason + " MASE below 1 beats the simple weekly baseline."}</small>
+            <small className="weekly-model-chart-foot">{actionCheck
+              ? "A challenger switches in only if it passes all 3 checks: at least 1 percentage point less error, lower typical error than the current model and baseline, and better error in at least 16 of 24 weekly blocks. " + weeklySelectionReason
+              : weeklySelectionReason}</small>
           </div> : <p className="weekly-model-empty">No weekly model comparison is available yet.</p>}
           <div className="model-checks">
             <div><b>≥1 point</b><span>less forecast error</span></div>
