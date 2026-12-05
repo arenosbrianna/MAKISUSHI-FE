@@ -248,12 +248,22 @@ export function InvPage({ F }) {
               </div>
               <NoteTip t="Emergency buys come in whole packs; the rest goes into stock." />
             </div>
-            <div className="panel c5">
-              <div className="ph"><h2>Cost of run-out events per {smUnit}</h2>{w.n > 800 && <AggSeg S={S} set={set} />}<span className="note-inline">{peso(sp.emV)} emergency purchases + {peso(sp.lostV)} estimated lost margin</span></div>
-              <StackCols keys={sm.map((m) => m.label)} fmt={(v) => peso(v)} axis={kpeso} label={"Estimated cost per " + smUnit + ": emergency purchases and lost margin from run-outs"} w={520}
-                series={[{ name: "Emergency buys (cost paid)", vals: smEm, color: "#1E3A8A" }, { name: "Lost sales (margin lost)", vals: smLost, color: "#DC2626" }]} />
-              {partNote(sm) && <div className="legend"><span>{partNote(sm)}</span></div>}
-            </div>
+            <section className="panel c5 stock-run-out-cost" aria-label="Run-out costs">
+              <div className="ph"><h2>Run-out costs</h2><Info t="Emergency purchases are what was paid. Lost margin is the estimated profit lost when a dish could not be sold." />{w.n > 800 && <AggSeg S={S} set={set} />}</div>
+              <div className="stock-cost-summary">
+                <span>Emergency purchases <strong>{peso(sp.emV)}</strong></span>
+                <span>Estimated lost margin <strong>{peso(sp.lostV)}</strong></span>
+              </div>
+              {sp.all > 0 && (
+                <StackCols keys={sm.map((m) => m.label)} fmt={(v) => peso(v)} axis={(v) => v < 1000 ? peso(v) : kpeso(v)}
+                  xInterval={Math.max(0, Math.ceil(sm.length / 5) - 1)} label={"Run-out costs per " + smUnit} w={520}
+                  series={[
+                    { name: "Emergency purchases", vals: smEm, color: "#1E3A8A" },
+                    { name: "Estimated lost margin", vals: smLost, color: "#DC2626" },
+                  ]} />
+              )}
+              {sp.all > 0 && partNote(sm) && <small className="stock-cost-note">{partNote(sm)}</small>}
+            </section>
           </>
         )}
       </div>

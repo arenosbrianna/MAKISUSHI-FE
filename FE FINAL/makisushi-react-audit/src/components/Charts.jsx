@@ -74,7 +74,7 @@ export function MiniForecast({ x, act, fc, lo, hi, todayIdx, fmt }) {
 }
 
 // Bar + line combination (the original "chart" function). Lines can have a low-high band and be areas.
-export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shade, right = false, yfmt, y2fmt, refs = [], yband }) {
+export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shade, right = false, yfmt, y2fmt, refs = [], yband, xInterval }) {
   const n = x.length;
   const data = x.map((label, i) => {
     const row = { x: label };
@@ -101,7 +101,7 @@ export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shad
     <div className="rc" style={{ height: h }}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 12, right: usesRight ? 46 : 10, left: 0, bottom: 6 }}>
-          <XAxis dataKey="x" tick={TICK} interval={every} minTickGap={6} tickLine={false} axisLine={{ stroke: "var(--line)" }} height={26} />
+          <XAxis dataKey="x" tick={TICK} interval={xInterval ?? every} minTickGap={6} tickLine={false} axisLine={{ stroke: "var(--line)" }} height={26} />
           <YAxis yAxisId="l" width={46} tick={TICK} tickLine={false} axisLine={false} domain={nt ? [0, nt.max] : [0, "auto"]} ticks={nt ? nt.ticks : undefined} interval={nt ? 0 : undefined} tickFormatter={tf(yfmt || num)} />
           {usesRight && <YAxis yAxisId="r" orientation="right" width={46} tick={TICK} tickLine={false} axisLine={false} domain={[0, "auto"]} tickFormatter={tf(y2fmt || num)} />}
           <Tooltip content={<TipBox metas={metas} />} cursor={{ fill: "transparent" }} isAnimationActive={false} />
@@ -429,7 +429,7 @@ export function Pareto({ items, total, fmt, axis, name, label, mark = "80% of th
 }
 
 // Stacked columns, one colour per series (the original "stackcols")
-export function StackCols({ keys, series, fmt, axis, label, w }) {
+export function StackCols({ keys, series, fmt, axis, label, w, xInterval }) {
   const data = keys.map((k, i) => {
     const row = { x: k };
     series.forEach((s, j) => { row[`s${j}`] = s.vals[i]; });
@@ -446,7 +446,7 @@ export function StackCols({ keys, series, fmt, axis, label, w }) {
       <div className="rc" style={{ height: 260, maxWidth: w || 640, margin: "0 auto" }} aria-label={label}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 14, right: 10, left: 0, bottom: 6 }} barCategoryGap="25%">
-            <XAxis dataKey="x" tick={TICK} tickLine={false} axisLine={{ stroke: "var(--line)" }} interval={many ? "preserveStartEnd" : 0} height={28} />
+            <XAxis dataKey="x" tick={TICK} tickLine={false} axisLine={{ stroke: "var(--line)" }} interval={xInterval ?? (many ? "preserveStartEnd" : 0)} height={28} />
             <YAxis width={52} tick={TICK} tickLine={false} axisLine={false} tickFormatter={tf(axis || num)} domain={whole ? [0, Math.max(1, top)] : [0, "auto"]}
               allowDecimals={!whole} ticks={whole ? Array.from({ length: Math.max(1, top) + 1 }, (_, k) => k) : undefined} />
             <Tooltip content={<TipBox metas={metas} />} cursor={{ fill: "transparent" }} isAnimationActive={false} />

@@ -228,13 +228,25 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 .pbi-tab:hover { color: var(--ink); background: var(--soft); }
 .pbi-tab[aria-current="page"] { color: var(--accent); background: #EEF2FF; font-weight: 700; }
 
-/* controls inside a card (ingredient dropdown, what-if buttons): on their own row, with room to use them */
-.risk-ctl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 28px; margin: 0 0 12px; }
-.risk-ctl label { display: flex; flex-direction: row; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
-.risk-ctl select { min-width: 280px; min-height: 38px; font-size: 13px; padding: 6px 10px; }
-.wi-group { display: flex; flex-direction: row; align-items: center; gap: 16px; }
-.wi-group .seg { gap: 6px; flex-wrap: wrap; }
-.wi-group .seg button { min-height: 34px; padding: 5px 12px; font-size: 12.5px; }
+/* Stock risk */
+.risk-ctl { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 10px; }
+.risk-ctl label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; color: var(--muted); }
+.risk-ctl select { min-width: 0; max-width: 100%; min-height: 32px; font-size: 12.5px; padding: 4px 24px 4px 8px; }
+.canvas:has(> .stock-forecast-panel) { align-items: start; }
+.canvas .stock-forecast-summary { flex-wrap: wrap; gap: 4px 10px; }
+.stock-forecast-summary span { font-weight: 500; }
+.stock-forecast-chart { min-width: 0; }
+.stock-detail-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
+.stock-detail-link:hover { text-decoration: underline; }
+.canvas .stock-cover-table th { white-space: normal; }
+.stock-cover-table th[scope=row] { text-transform: none; letter-spacing: 0; }
+.stock-extra-total { margin-bottom: 6px; font-size: 12.5px; color: var(--muted); }
+.stock-extra-total strong { font-size: 22px; color: var(--ink); }
+.stock-extra-list { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.stock-extra-list li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.stock-cost-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); }
+.stock-cost-summary strong { color: var(--ink); }
+.stock-cost-note { margin-top: 4px; font-size: 11px; color: var(--muted); }
 
 /* heatmaps (Recharts stacked bars) and their column headings */
 .heatchart { width: 100%; }
