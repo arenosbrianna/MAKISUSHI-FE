@@ -22,7 +22,6 @@ export function readDone(p) {
 function writeDone(p, v) {
   try { localStorage.setItem(orderKey(p), v ? "1" : "0"); } catch (e) { /* not remembered */ }
 }
-const monthName = (ym) => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1)).toLocaleString("en", { month: "long", timeZone: "UTC" });
 // a supplier that was late on more than 1 order in 10 over the past year
 const lateNote = (sup) => {
   const r = (D.suppliers || []).find((s) => String(s.sup) === String(sup));
@@ -102,7 +101,7 @@ function WeekSeg({ S, set }) {
 
 // The whole 14-day plan in one table: packs for each week, the quantity and the cost.
 // Orders are placed and ticked off week by week, in the "This week" and "Next week" views.
-function SupplierDonut({ lines }) {
+function SupplierDonut({ lines, unit, setUnit }) {
   const bySupplier = new Map();
   for (const line of lines) {
     if (!(line.cost > 0)) continue;
@@ -110,18 +109,21 @@ function SupplierDonut({ lines }) {
     bySupplier.set(name, (bySupplier.get(name) || 0) + line.cost);
   }
   const items = [...bySupplier].sort((a, b) => b[1] - a[1]);
+  const showPesos = unit === "peso";
   return <section className="supplier-cost-breakdown">
-    <h3>Estimated cost by supplier</h3>
-    {items.length > 0 ? <Donut items={items} showValues fmt={(amount) => peso(amount, 2)}
-      label="Share of estimated order cost by supplier" center={peso(sum(items.map(([, amount]) => amount)))} sub="estimated total" size={140} />
+    <div className="supplier-cost-heading">
+      <h3>Estimated cost by supplier</h3>
+      {items.length > 0 && <div className="seg noprint" role="group" aria-label="Show supplier costs as">
+        <button type="button" aria-label="Pesos" aria-pressed={showPesos} onClick={() => setUnit("peso")}>₱</button>
+        <button type="button" aria-label="Percentage" aria-pressed={!showPesos} onClick={() => setUnit("percent")}>%</button>
+      </div>}
+    </div>
+    {items.length > 0 ? <Donut items={items} legendUnit={unit} fmt={(amount) => peso(amount, 2)}
+      label="Share of estimated order cost by supplier"
+      center={showPesos ? peso(sum(items.map(([, amount]) => amount)), 2) : "100%"}
+      sub={showPesos ? "estimated total" : "of order cost"} size={174} />
       : <p className="plan-budget-context">No orders in this view.</p>}
   </section>;
-}
-
-function BudgetAmounts({ amounts }) {
-  return <dl className="plan-budget-amounts">
-    {amounts.map(([label, amount]) => <div key={label}><dt>{label}</dt><dd>{peso(amount, 2)}</dd></div>)}
-  </dl>;
 }
 
 function PlanCosts({ F, week, S, set }) {
@@ -133,7 +135,7 @@ function PlanCosts({ F, week, S, set }) {
   const start = idxOf(M.plan_start) + (week === 2 ? 7 : 0);
   const period = week ? `Week ${week}` : "14-day plan";
   const end = start + (week ? 6 : 13);
-  const check = D.opt.budget_check;
+  const scale = Math.max(estimated, target, 1);
   return <aside className="panel c4 plan-costs" aria-label="Purchasing budget and supplier breakdown">
     <div className="ph">
       <h2>Budget comparison</h2>
@@ -141,26 +143,22 @@ function PlanCosts({ F, week, S, set }) {
     </div>
     <p className="plan-budget-context">{period} · {fd(start, true)} to {fd(end, true)}</p>
     <BudgetSeg S={S} set={set} />
-    <BudgetAmounts amounts={[
-      [S.sup || S.store ? "Estimated cost for filtered orders" : "Estimated order cost", estimated],
-      [week ? "Weekly budget target" : "14-day budget target", target],
-    ]} />
+    <dl className="plan-budget-amounts">
+      <div className={difference < 0 ? "over-target" : ""} style={{ "--budget-bar-width": `${estimated / scale * 100}%` }}>
+        <dt>{S.sup || S.store ? "Estimated cost for filtered orders" : "Estimated order cost"}</dt>
+        <dd>{peso(estimated, 2)}</dd>
+      </div>
+      <div className="budget-target" style={{ "--budget-bar-width": `${target / scale * 100}%` }}>
+        <dt>{week ? "Weekly budget target" : "14-day budget target"}</dt>
+        <dd>{peso(target, 2)}</dd>
+      </div>
+    </dl>
     <p className={`plan-budget-result ${difference < 0 ? "t-bad" : difference > 0 ? "t-good" : ""}`}>
       {difference === 0 ? "At the budget target" : `${peso(Math.abs(difference), 2)} ${difference > 0 ? "under" : "over"} the target`}
     </p>
     {(S.sup || S.store) && <p className="plan-budget-context">The budget target covers all ingredients.</p>}
-    {check && week !== 2 && <details className="more-list plan-monthly-budget">
-      <summary>Monthly budget details</summary>
-      <p className="plan-budget-context">{monthName(check.month)} · All ingredients · Includes plan week 1</p>
-      <BudgetAmounts amounts={[
-        ["Month-to-date purchase value", check.month_to_date_php],
-        ["Week 1 estimated supplier orders", check.planned_orders_php],
-        ["Week 1 estimated market buys", check.market_buy_php],
-        ["Estimated total after week 1", check.month_total_php],
-        ["Monthly budget target", monthlyTarget],
-      ]} />
-    </details>}
-    <SupplierDonut lines={lines} />
+    <SupplierDonut lines={lines} unit={S.supplierCostUnit || "percent"}
+      setUnit={(unit) => set({ supplierCostUnit: unit })} />
   </aside>;
 }
 
