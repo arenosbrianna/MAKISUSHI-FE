@@ -615,6 +615,8 @@ tr.click:hover td { background: #F8FAFC; }
 
 /* What-if card: one slider and the numbers that move with it */
 .canvas .whatif { gap: 8px; }
+.canvas .whatif .wi-scale { width: 50%; max-width: 100%; }
+.canvas .whatif .wi-scale .wi-range, .canvas .whatif .wi-scale .wi-ends { width: 100%; }
 .wi-l { font-size: 13px; font-weight: 600; color: var(--ink); }
 .wi-l b { font-size: 20px; margin-left: 6px; color: var(--accent); }
 .wi-range { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
@@ -804,6 +806,7 @@ tr.click:hover td { background: #F8FAFC; }
 .prio-opt .po-n b { display: block; font-size: 17px; color: var(--ink); }
 
 .wi-range { width: 100% !important; max-width: none !important; }
+@media (max-width: 900px) { .canvas .whatif .wi-scale { width: 100%; } }
 
 /* key insights and recommendations: short one-line items with a colour dot */
 .insights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; flex: 1 1 0; min-height: 0; overflow-y: auto; }

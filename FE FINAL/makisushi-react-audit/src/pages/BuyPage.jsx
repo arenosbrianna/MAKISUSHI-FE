@@ -389,9 +389,11 @@ function ServiceLevelPanel({ set }) {
       <div className="panel c6 whatif">
         <div className="ph"><h2>Stock-coverage planning target</h2><Info t="This percentage sets the stock buffer to aim for. It is a planning goal, not a promise that demand will be covered." /></div>
         <label className="wi-l"><b>{lbl}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
-        <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
-          onChange={(e) => set({ planRun: rows[+e.target.value].run.id })} aria-label="Stock-coverage planning target" />
-        <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
+        <div className="wi-scale">
+          <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
+            onChange={(e) => set({ planRun: rows[+e.target.value].run.id })} aria-label="Stock-coverage planning target" />
+          <div className="wi-ends"><span>{levelLabel(rows[0].run.level)}</span><span>{levelLabel(rows[rows.length - 1].run.level)}</span></div>
+        </div>
         <div className="wi-verdict"><Chip cls={within ? "good" : "warn"}>{within ? "Lower or equal expiry cost" : "Higher expiry cost than before"}</Chip></div>
         <dl className="facts">
           <dt data-t="Number of ingredient run-out events in the past-year replay; one event is not the same as one day without stock.">Run-out events</dt><dd><b>{num(bt.episodes)}</b> <small>historical {num(H.episodes)}</small></dd>
