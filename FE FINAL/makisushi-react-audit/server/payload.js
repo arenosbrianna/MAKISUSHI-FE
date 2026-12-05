@@ -195,6 +195,9 @@ async function buildFromSnapshot() {
   const fdates = [...new Set(fcRows.map((r) => r.target_date))].sort();
   const fdIdx = Object.fromEntries(fdates.map((d, k) => [d, k]));
   const selectedModel = fcRows[0]?.model_name ?? "";
+  const forecastCells = new Set(fcRows.map((r) => `${r.ingredient_id}/${String(r.target_date).slice(0, 10)}`));
+  const missingLatestInventory = ids.filter((id) => !series[id].observed[N - 1]).map((id) => ing.find((item) => item.id === id)?.name || String(id));
+  const forecastMissingCells = Math.max(0, ids.length * fdates.length - forecastCells.size);
   const fc = {};
   for (const id of ids) fc[id] = { y: new Array(fdates.length).fill(0), lo: new Array(fdates.length).fill(0), hi: new Array(fdates.length).fill(0) };
   for (const r of fcRows) {
@@ -396,27 +399,15 @@ async function buildFromSnapshot() {
     icost[r.item_id] = round(+r.c, 2);
   }
 
-  // ---- supplier delivery record over the test year: each purchase order against the first receipt after it ----
-  const suppliers = (await q(`
-    with po as (select txn_date, ingredient_id, supplier_id, quantity from dw.fact_inventory_transaction
-                where txn_type = 'PURCHASE_ORDER' and txn_date between $2 and $3 and ingredient_id = any($1::int[])),
-    m as (select po.*, r.txn_date as rdate, r.quantity as rqty from po
-          join lateral (select txn_date, quantity from dw.fact_inventory_transaction r
-                        where r.txn_type = 'RECEIPT' and r.ingredient_id = po.ingredient_id and r.txn_date >= po.txn_date
-                        order by r.txn_date limit 1) r on true)
-    select m.supplier_id, s.supplier_name, s.lead_time_days, count(*) as orders, avg(m.rdate - m.txn_date) as avg_days,
-           sum(case when m.rdate - m.txn_date <= s.lead_time_days then 1 else 0 end) as on_time,
-           max(m.rdate - m.txn_date) as max_days, sum(m.rqty) as received, sum(m.quantity) as ordered
-    from m join dw.dim_supplier s on s.supplier_id = m.supplier_id
-    group by 1, 2, 3 order by 2`, [ids, w0, w1])).map((r) => ({
-    sup: r.supplier_id, name: r.supplier_name, lead: +r.lead_time_days, orders: +r.orders, avgDays: round(+r.avg_days, 2),
-    onTime: round(+r.on_time / +r.orders, 4), maxDays: +r.max_days, qtyRatio: round(+r.received / (+r.ordered || 1), 4),
-  }));
+  // Receipt rows do not carry a reliable purchase-order link. Do not infer supplier performance by
+  // assigning the first later receipt: that can match another supplier's receipt or reuse one receipt.
+  const suppliers = [];
   const [priceRow] = await q(`select count(distinct (ingredient_id, unit_cost))::int as prices, count(distinct ingredient_id)::int as ings
                               from dw.fact_inventory_transaction where txn_type = 'RECEIPT' and ingredient_id = any($1::int[])`, [ids]);
 
   return {
     meta, ing, series, waste, reasons, so, outcomes, cats, chans, sales, batches, fdates, fc, wmape,
+    quality: { missingLatestInventory, forecastMissingCells },
     plan, deliveries, dishes, mcmp, pering, perm, btd, icost,
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
     ext: { f, hi, rain, bts, ff }, engine, weeklyModelCheck, opt: optOut,
