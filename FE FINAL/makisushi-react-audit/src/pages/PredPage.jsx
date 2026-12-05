@@ -420,7 +420,6 @@ function WeatherPanels({ S, set }) {
   // the days the paydays and weather figures are based on: every year (September 2021 to the latest day) or the chosen year
   const d0 = dateOf(0).getTime(), dayOfMs = (ms) => Math.round((ms - d0) / 864e5);
   const wa = S.wyear ? Math.max(0, dayOfMs(Date.UTC(+S.wyear, 0, 1))) : 0, wb = S.wyear ? Math.min(LAST, dayOfMs(Date.UTC(+S.wyear, 11, 31))) : LAST;
-  const basis = fd(wa, true) + " to " + fd(wb, true);
   const pairs = [];
   for (let i = wa; i <= wb; i++) if (y[i] !== null && XT.hi[i] !== null) pairs.push([XT.hi[i], y[i], i]);
   const r = pearson(pairs.map((q) => q[0]), pairs.map((q) => q[1]));
@@ -449,7 +448,7 @@ function WeatherPanels({ S, set }) {
   for (let i = wa; i <= wb; i++) {
     const d = dateOf(i), m = d.getUTCMonth();
     if (XT.hi[i] !== null) mH[m].push(XT.hi[i]);
-    if (!(XT.f[i] & 8) && a[i] !== null && a[i] !== undefined && yrMean[d.getUTCFullYear()]) mD[m].push(a[i] / yrMean[d.getUTCFullYear()] * 100);
+    if (!(XT.f[i] & 8) && a[i] !== null && a[i] !== undefined && yrMean[d.getUTCFullYear()]) mD[m].push(a[i] / yrMean[d.getUTCFullYear()] - 1);
   }
   const hv = mH.map((v) => mean(v)), dv = mD.map((v) => mean(v));
   const hvOk = hv.filter((v) => v !== null), hmn = hvOk.length ? Math.min(...hvOk) : 0, hmx = hvOk.length ? Math.max(...hvOk) : 1;
@@ -459,6 +458,7 @@ function WeatherPanels({ S, set }) {
     .map(([l, q]) => [q.n < 20 || q.v === null ? l + " (few)" : l, q.n < 20 || q.v === null ? null : q.v]);
   const calItems = WDN.map((nm, k) => [nm, wdMean[k] === null || !wdAvg ? null : wdMean[k] / wdAvg - 1]);
   const pctS = (v) => (Math.round(v * 100) > 0 ? "+" : Math.round(v * 100) < 0 ? "−" : "") + Math.abs(Math.round(v * 100)) + "%";
+  const salesVsUsual = (v) => { const n = Math.round(v * 100); return n === 0 ? "at the usual level" : `${Math.abs(n)}% ${n > 0 ? "above" : "below"} the usual level`; };
   const heatVerdict = Math.abs(r) < 0.1 ? "No link" : r > 0 ? "A little more on hot days" : "A little less on hot days";
 
   return (
@@ -466,7 +466,7 @@ function WeatherPanels({ S, set }) {
       <LiveWeatherPanel wx={wx} error={error} loading={loading} />
       <ImpactPanel from={S.wyear ? wa : undefined} to={S.wyear ? wb : undefined} />
       <div className="panel c4">
-        <div className="ph"><h2>Busy and slow days</h2><span className="note-inline">vs a usual day · {basis}</span></div>
+        <div className="ph"><h2>Busy and slow days</h2><span className="note-inline">vs a usual day</span></div>
         <DivCols items={calItems} yaxis={false} upColor="#2E9E7A" downColor="#D9822B" label="Sales on each day of the week against a usual day" up="Sells more" down="Sells less" />
         <div className="daypair">
           {[["Payday", "paydays", rows[0]], ["Holiday", "holidays", rows[1]]].map(([l, pl, q]) => {
@@ -480,11 +480,11 @@ function WeatherPanels({ S, set }) {
         </div>
       </div>
       <div className="panel c8">
-        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="This compares net sales in pesos on open days with that year's average open-day sales. 100% means the usual daily amount; 120% means 20% more sales; 80% means 20% less. With all years selected, each month is compared with its own year's average. This describes past sales; weather did not necessarily cause the difference." /></div>
+        <div className="ph"><h2>Hot and busy months</h2>{S.wyear && <span className="note-inline">{S.wyear}</span>}<Info t="Shows average net sales on open days compared with that year's average open-day sales. 0% is usual; +20% means 20% above average and −20% means 20% below. When no specific year is selected, each month is compared with its own year's average. This describes past sales; weather did not necessarily cause the difference." /></div>
         <HeatChart labelWidth={145} rowH={44} cols={MON} rows={[
           { name: "Feels like °C", cells: hv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no heat data`) : cellOf(heatHex((v - hmn) / (hmx - hmn || 1)), v.toFixed(0), `${MON[m]}: average heat index ${v.toFixed(1)} °C`))) },
           { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rain" : "Cool", MON[m] + ": " + s.label); }) },
-          { name: "Sales vs usual day", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0) + "%", `${MON[m]}: average net sales on open days were ${v.toFixed(0)}% of the year's average open-day sales; 100% is usual, above 100% is more, below 100% is less`))) },
+          { name: "Sales vs usual day", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales data`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), pctS(v), `${MON[m]}: average net sales on open days were ${salesVsUsual(v)} compared with that year's average open-day sales`))) },
         ]} />
       </div>
     </>
