@@ -705,12 +705,7 @@ tr.click:hover td { background: #F8FAFC; }
 .pbi-nav { overflow: visible; gap: 0; }
 .pbi-nav .nav-top { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
 .pbi-nav .nav-entry { display: flex; flex-direction: column; }
-.pbi-nav .nav-main { display: flex; align-items: center; min-width: 0; }
-.pbi-nav button.nav-item { flex: 1 1 auto; width: auto; min-width: 0; }
-.pbi-nav button.nav-toggle { flex: none; display: grid; place-items: center; width: 26px; height: 32px; margin-right: 3px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #C7D2EE; cursor: pointer; }
-.pbi-nav button.nav-toggle:hover { background: rgba(255, 255, 255, .09); color: #FFFFFF; }
-.pbi-nav button.nav-toggle:focus-visible { outline: 2px solid #F59E0B; outline-offset: 1px; }
-.pbi-nav .nav-caret { width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .8; transition: transform .15s; }
+.pbi-nav .nav-caret { margin-left: auto; flex: none; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .7; transition: transform .15s; }
 .pbi-nav .nav-entry.open .nav-caret { transform: rotate(225deg); }
 .pbi-nav .nav-sub { display: none; flex-direction: column; gap: 1px; padding: 2px 0 6px 31px; }
 .pbi-nav .nav-entry.open .nav-sub { display: flex; }
@@ -727,7 +722,8 @@ tr.click:hover td { background: #F8FAFC; }
 .pagehead .subname { font-size: 13px; font-weight: 600; color: var(--muted); padding: 2px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E5E7EB; }
 @media (max-width: 1180px) {
   .pbi-nav .nav-entry { position: relative; }
-  .pbi-nav .nav-toggle { position: absolute; right: -3px; bottom: 1px; width: 19px !important; height: 19px !important; margin: 0 !important; background: #14275F !important; }
+  .pbi-nav button.nav-item { position: relative; }
+  .pbi-nav button.nav-item .nav-caret { position: absolute; right: 3px; bottom: 4px; width: 5px; height: 5px; }
   .pbi-nav .nav-sub { position: absolute; left: calc(100% - 2px); top: 0; z-index: 60; padding: 6px; min-width: 190px; background: #14275F; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .3); }
   .pbi-nav .nav-entry.open .nav-sub { display: flex; }
   .pbi-nav .acct-name, .pbi-nav .acct-caret { display: none; }
@@ -899,7 +895,7 @@ tr.click:hover td { background: #F8FAFC; }
   .pbi-nav { position: static; display: block; width: 100%; padding: 4px 6px; }
   .pbi-nav .nav-top { display: flex; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: visible; gap: 2px; }
   .pbi-nav .nav-group { flex-direction: row; gap: 2px; margin: 0; }
-  .pbi-nav .nav-h, .pbi-nav .nav-sep, .pbi-nav .nav-toggle, .pbi-nav .nav-acct { display: none; }
+  .pbi-nav .nav-h, .pbi-nav .nav-sep, .pbi-nav .nav-acct { display: none; }
   .pbi-nav .nav-entry { flex-direction: row; }
   .pbi-nav button.nav-item { padding: 8px 10px; }
   .pbi-nav .nav-entry:hover .nav-sub, .pbi-nav .nav-entry:focus-within .nav-sub { display: none; }
