@@ -138,7 +138,7 @@ function NextTwoWeeks({ F, tabbar }) {
         </Kpis>
         {tabbar}
       </div>
-      <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+      <div className="grid canvas">
         <div className="panel c8">
           <div className="ph"><h2>Expected ingredient use{single ? " · " + F[0].name : " (₱ at standard cost)"}</h2>
             <Info t={`${amountBasis} ${single ? "Shaded band: the model's 80% forecast interval for this ingredient. It is not a guarantee." : r1 ? `Shaded band: the historical range for this group; actual use fell within it in ${r1.inside} of ${r1.n} past periods. It is not a guarantee.` : "Shaded band: historical range where available."} Dotted lines: paydays and holidays.`} /></div>
@@ -296,6 +296,10 @@ function YearAhead({ F, S, set, tabbar }) {
           <div className="ph"><h2>What to expect</h2><Info t={`${amountBasis} The range is based on how far forecasts missed in the past. It is a historical guide, not a guarantee.`} /></div>
           <ul className="insights">{findings.map(([h, t], k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{h}:</b> {t}</span></li>)}</ul>
         </div>
+      </div>
+      <details className="overview-more">
+        <summary>Month by month and expected use by ingredient</summary>
+        <div className="grid canvas tall overview-more-grid">
         <div className="panel c5">
           <div className="ph"><h2>Month by month</h2><Info t={amountBasis} /></div>
           <div className="tablewrap">
@@ -335,7 +339,8 @@ function YearAhead({ F, S, set, tabbar }) {
           </div>
           <NoteTip t="Sales have been level since 2023, so the forecast is flat. Up to one year ahead only." />
         </div>
-      </div>
+        </div>
+      </details>
     </>
   );
 }
