@@ -876,10 +876,57 @@ tr.click:hover td { background: #F8FAFC; }
 .kpi .kgo b { font-weight: 700; display: none; }
 .kpi.act:hover .kgo b, .kpi.act:focus-visible .kgo b { display: inline; }
 
-/* Daily prep: the signal column, one chip of the same size on every row */
-td.sig { white-space: nowrap; width: 1%; }
-td.sig .chip { display: inline-block; min-width: 104px; text-align: center; }
-td.sig small { display: block; margin-top: 2px; text-align: center; }
+.canvas > .prep-buy { align-self: start; max-height: 100%; }
+.prep-buy .prep-list { list-style: none; margin: 0; padding: 0; }
+.prep-buy-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(48px, .35fr) minmax(72px, .45fr);
+  gap: 8px;
+  align-items: center;
+}
+.prep-buy-columns > :last-child { text-align: right; }
+.prep-buy-head { padding: 6px 8px 6px 22px; color: var(--muted); font-size: 12px; }
+.prep-list li { border-top: 1px solid var(--line); }
+.prep-buy summary { cursor: pointer; }
+.prep-list summary {
+  position: relative;
+  list-style: none;
+  padding: 9px 8px 9px 22px;
+  min-height: 38px;
+  font-size: 13px;
+}
+.prep-list summary::-webkit-details-marker { display: none; }
+.prep-list summary::before {
+  content: "";
+  position: absolute;
+  top: 15px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  color: var(--accent);
+}
+.prep-list details[open] > summary::before { transform: rotate(45deg); }
+.prep-list summary:hover { background: var(--accent-soft); }
+.prep-list summary strong, .prep-details dd { overflow-wrap: anywhere; }
+.prep-buy-columns span { font-variant-numeric: tabular-nums; }
+.prep-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0 8px 10px 22px;
+  padding: 10px;
+  border-radius: 6px;
+  background: #F8FAFC;
+  font-size: 12px;
+}
+.prep-details dt, .prep-details small { color: var(--muted); }
+.prep-details dd { margin: 2px 0 0; }
+.prep-details small { display: block; font-size: inherit; }
+.prep-covered { margin-top: 8px; }
+.prep-covered > summary { padding: 8px 6px; color: var(--accent); font-size: 12.5px; font-weight: 650; }
 .fgrid.one { grid-template-columns: minmax(0, 560px); grid-auto-rows: 300px; justify-content: start; }
 
 /* hover explanations: short paragraphs with room between them */
