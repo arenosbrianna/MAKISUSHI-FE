@@ -144,14 +144,22 @@ async function buildFromSnapshot() {
   let weeklyModelCheck = null;
   if (checkRun) {
     const note = checkRun.notes || "";
+    const evidenceText = note.match(/Model selection evidence: (\{.*\})$/)?.[1];
+    let evidence = null;
+    if (evidenceText) { try { evidence = JSON.parse(evidenceText); } catch { /* older or malformed note; use the readable summary below */ } }
     const month = note.match(/Model check ([^:]+):/);
     const weeks = note.match(/over the last (\d+) weeks/);
     const decision = note.match(/switched to ([A-Z]+)\.|([A-Z]+) kept\./);
-    const scores = [...note.matchAll(/(HW|SES|SARIMA) ([\d.]+)% \(MASE ([\d.]+)\)/g)].map((m) => ({
+    const noteScores = [...note.matchAll(/(HW|SES|SARIMA) ([\d.]+)% \(MASE ([\d.]+)\)/g)].map((m) => ({
       model: m[1], wmape: +m[2] / 100, mase: +m[3],
     }));
+    const scores = evidence?.scores
+      ? Object.entries(evidence.scores).map(([model, score]) => ({ model, wmape: score.wmape, mase: score.mase, wins_vs_current: score.wins_vs_current }))
+      : noteScores;
     if (scores.length) weeklyModelCheck = {
-      month: month?.[1] || "", weeks: +(weeks?.[1] || 0), chosen: decision?.[1] || decision?.[2] || "",
+      month: evidence?.month || month?.[1] || "", weeks: evidence?.weeks || +(weeks?.[1] || 0),
+      current: evidence?.current || "", chosen: evidence?.chosen || decision?.[1] || decision?.[2] || "",
+      switched: evidence?.switched ?? /switched to/.test(note),
       train_end: checkRun.train_end_date, scores,
     };
   }

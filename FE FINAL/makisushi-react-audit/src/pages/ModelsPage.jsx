@@ -33,6 +33,11 @@ export function ModelsPage() {
   const weeklyRows = weeklyCheck?.scores?.length ? weeklyCheck.scores : storedWeeklyRows;
   const actionCheck = !!weeklyCheck?.scores?.length;
   const weeklyPicked = weeklyCheck?.chosen || currentWeekly;
+  const weeklySelectionReason = actionCheck
+    ? weeklyCheck.switched
+      ? `${modelName(weeklyPicked)} replaced the prior model after passing all 3 checks.`
+      : `${modelName(weeklyPicked)} stayed in use; no challenger passed all 3 checks.`
+    : `The plan uses ${modelName(currentWeekly)}. This stored backtest is not the GitHub Actions selection record.`;
   const comparison = monthly?.comparison;
   const maxError = Math.max(0.01, ...(comparison?.rows || []).flatMap((r) => [r.tuning_error, r.test_error]));
   const weeklyMaxError = Math.max(0.01, ...weeklyRows.map((r) => r.wmape));
@@ -54,10 +59,10 @@ export function ModelsPage() {
               return <div key={row.model} className={`weekly-model-row${selected ? " selected" : ""}`}>
               <span>{weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{selected ? " · selected" : ""}</span>
               <div className="model-bar-track"><i className="tune" style={{ width: `${Math.max(2, row.wmape / weeklyMaxError * 100)}%` }} /></div>
-              <b>{(row.wmape * 100).toFixed(1)}%</b><small>MASE {row.mase.toFixed(2)}</small>
+              <b>{(row.wmape * 100).toFixed(1)}%</b><small>{actionCheck && row.model !== weeklyCheck.current && Number.isFinite(row.wins_vs_current) ? `MASE ${row.mase.toFixed(2)} · ${row.wins_vs_current}/${weeklyCheck.weeks}` : `MASE ${row.mase.toFixed(2)}`}</small>
             </div>;
             })}
-            <small className="weekly-model-chart-foot">{actionCheck ? "MASE below 1 beats the simple weekly baseline." : "Historical backtest scores; GitHub Actions uses a separate monthly check to decide whether to switch."}</small>
+            <small className="weekly-model-chart-foot">{actionCheck ? weeklySelectionReason : weeklySelectionReason + " MASE below 1 beats the simple weekly baseline."}</small>
           </div> : <p className="weekly-model-empty">No weekly model comparison is available yet.</p>}
           <div className="model-checks">
             <div><b>≥1 point</b><span>less forecast error</span></div>
