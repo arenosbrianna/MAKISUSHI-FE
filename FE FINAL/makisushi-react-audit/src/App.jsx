@@ -50,7 +50,7 @@ const initialPage = () => {
 
 const initialState = () => ({
   topcat: "", topby: "n", year: null, month: "", yoyBy: "total", report: "orders", wyear: "",
-  showHelp: false, allrows: false, invView: "attention", heat: "all", ptab: "forecast", lr: 12, planRun: null,
+  showHelp: false, allrows: false, invAll: false, heat: "all", ptab: "forecast", lr: 12, planRun: null,
   wi: 1, week: 0, grain: "", range: 90, cat: "", chan: "", mixBy: "cat", agg: "year", ing: 0, sup: 0,
   store: "", scen: "Base", sel: 0,
   stab: "overview", ttab: "w1", itab: "status", wtab: "where", btab: "orders",
@@ -147,8 +147,7 @@ export default function App() {
   }
 
   selectPlan(S.planRun || D.defaultRun);
-  const invTab = S.page === "inv" ? tabOf("inv", S) : null;
-  const F = filtered(invTab === "risk" ? { ...S, ing: 0 } : S);
+  const F = filtered(S);
   // how old the data is: the pill turns amber after 2 days
   const ageDays = Math.floor((Date.now() - (D0 + LAST * 864e5)) / 864e5);
   const stale = ageDays > 2;
@@ -221,7 +220,7 @@ export default function App() {
             <div className="pagehead">
               <h1>{h[0]}</h1>
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
-              {PERIOD_PAGES.has(S.page) && (!invTab || invTab === "outs") && <span className="pagewin">{periodText(S)}</span>}
+              {PERIOD_PAGES.has(S.page) && <span className="pagewin">{periodText(S)}</span>}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {body}
