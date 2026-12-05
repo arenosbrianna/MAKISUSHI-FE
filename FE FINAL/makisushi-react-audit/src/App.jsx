@@ -30,6 +30,8 @@ import { wasSignedIn, rememberSignIn, forgetSignIn } from "./login/auth.js";
 
 // the loading screen: what is happening, and how long it has taken (the first load after the server starts can take a minute)
 function LoadingNote() {
+  const [sec, setSec] = useState(0);
+  useEffect(() => { const t = setInterval(() => setSec((s) => s + 1), 1000); return () => clearInterval(t); }, []);
   return (
     <section className="loading-screen" role="status" aria-live="polite" aria-label="We’re bringing in your latest data">
       <div className="loading-card">
@@ -40,6 +42,7 @@ function LoadingNote() {
         </div>
         <h1 className="loading-message">We’re bringing in your latest data</h1>
         <div className="loading-track" role="progressbar" aria-label="Loading dashboard data"><span /></div>
+        <div className="loading-foot"><span>Connecting to Supabase</span><span aria-hidden="true">{sec < 60 ? `${sec}s` : `${Math.floor(sec / 60)}m ${sec % 60}s`} elapsed</span></div>
       </div>
     </section>
   );
