@@ -17,6 +17,7 @@ const monthlyModelNames = {
   SES_EXT: "Daily simple smoothing (SES)",
   SARIMA_EXT: "Daily SARIMA",
   SARIMA_MONTHLY: "Monthly SARIMA",
+  SES_MONTHLY: "Monthly SES",
 };
 const date = (value) => {
   if (!value) return "Date unavailable";
@@ -39,8 +40,15 @@ export function ModelsPage() {
       : `${modelName(weeklyPicked)} stayed in use; no challenger passed all 3 checks.`
     : `The plan uses ${modelName(currentWeekly)}. This stored backtest is not the GitHub Actions selection record.`;
   const comparison = monthly?.comparison;
-  const maxError = Math.max(0.01, ...(comparison?.rows || []).flatMap((r) => [r.tuning_error, r.test_error]));
+  const rollingMonthly = comparison?.mode === "rolling-origin";
+  const maxError = Math.max(0.01, ...(comparison?.rows || []).flatMap((r) =>
+    rollingMonthly ? [r.error || 0] : [r.tuning_error || 0, r.test_error || 0]));
   const weeklyMaxError = Math.max(0.01, ...weeklyRows.map((r) => r.wmape));
+  const monthlySelectionReason = rollingMonthly
+    ? comparison.switched
+      ? (monthlyModelNames[comparison.selected] || comparison.selected) + " replaced " + (monthlyModelNames[comparison.current] || comparison.current) + " after the 12-month comparison."
+      : (monthlyModelNames[comparison.selected] || comparison.selected) + " stayed in use; no alternative improved the score by 0.5 points."
+    : "Historical comparison only; the saved 12-month forecast has not been automatically reselected.";
 
   return <div className="grid canvas model-admin">
     <section className="panel c12">
@@ -50,7 +58,7 @@ export function ModelsPage() {
           <div className="model-card-head"><h3>Weekly forecast</h3><span>Selected</span></div>
           <strong>{modelName(currentWeekly)}</strong>
           <p>Next 14 days · data through {date(weekly.train_end)}</p>
-          <div className="model-candidate-label">GitHub Actions compares monthly</div>
+          <div className="model-candidate-label">14-day model · checked monthly</div>
           <div className="model-candidates">{weeklyCandidates.map(([key, label, hint]) => <span key={key} title={hint} className={currentWeekly === key ? "current" : ""}>{label}{currentWeekly === key ? " · in use" : ""}</span>)}</div>
           {weeklyRows.length ? <div className="weekly-model-chart">
             <div className="weekly-model-chart-head">{actionCheck ? `GitHub Actions check · ${weeklyCheck.month}` : "Stored weekly backtest"}<small>{actionCheck ? "Peso-weighted error · lower is better" : "Average error across 20 perishables · lower is better"}</small></div>
@@ -74,20 +82,29 @@ export function ModelsPage() {
         <article className="model-card">
           <div className="model-card-head"><h3>12-month forecast</h3><span>{monthly ? "In use" : "Unavailable"}</span></div>
           <strong>{monthly ? (monthly.model === "HW_MONTHLY" ? "Holt-Winters monthly" : modelName(monthly.model)) : "No model loaded"}</strong>
-          <p>For monthly budgeting · prepared {monthly ? date(monthly.origin) : "date unavailable"}</p>
+          <p>For monthly budgeting · prepared {monthly ? date(monthly.prepared || monthly.origin) : "date unavailable"}</p>
           {comparison?.rows?.length ? <details className="model-compare">
-            <summary>Compare 9 tested methods</summary>
-            <p>Lower error is better. The tuning year selected the model; the test year checks it on unseen data.</p>
-            <div className="model-chart-legend"><span><i className="tune" />Tuning year</span><span><i className="test" />Test year</span></div>
+            <summary>{rollingMonthly ? "Compare " + comparison.rows.length + " monthly models" : "Compare tested methods"}</summary>
+            <p>{rollingMonthly
+              ? "Money-weighted error over 12 months · " + (comparison.origins?.length || 0) + " rolling forecast starts · a challenger must improve by 0.5 points. " + monthlySelectionReason
+              : "Lower error is better. The tuning year selected the model; the test year checks it on unseen data."}</p>
+            {!rollingMonthly ? <div className="model-chart-legend"><span><i className="tune" />Tuning year</span><span><i className="test" />Test year</span></div> : null}
             <div className="model-chart" role="group" aria-label="12-month forecast error comparison. Lower bars mean smaller forecast errors.">
-              {[...comparison.rows].sort((a, b) => a.tuning_error - b.tuning_error).map((row) => <div key={row.model} className={`model-chart-row${row.selected ? " selected" : ""}`}>
-                <div className="model-chart-name">{monthlyModelNames[row.model] || row.model}{row.selected ? <b>Selected</b> : null}</div>
-                <div className="model-bar-pair">
-                  {[["tune", row.tuning_error], ["test", row.test_error]].map(([kind, value]) => <div className="model-bar-line" key={kind}>
-                    <span>{kind === "tune" ? "Tune" : "Test"}</span><div className="model-bar-track"><i className={kind} style={{ width: `${Math.max(2, value / maxError * 100)}%` }} /></div><b>{(value * 100).toFixed(1)}%</b>
-                  </div>)}
-                </div>
-              </div>)}
+              {[...comparison.rows].sort((a, b) =>
+                (rollingMonthly ? (Number.isFinite(a.error) ? a.error : Infinity) : a.tuning_error) -
+                (rollingMonthly ? (Number.isFinite(b.error) ? b.error : Infinity) : b.tuning_error))
+                .map((row) => <div key={row.model} className={`model-chart-row${row.selected ? " selected" : ""}`}>
+                  <div className="model-chart-name">{monthlyModelNames[row.model] || row.model}{row.selected ? <b>Selected</b> : null}</div>
+                  <div className="model-bar-pair">
+                    {rollingMonthly
+                      ? <div className="model-bar-line">
+                          <span>12 mo</span><div className="model-bar-track"><i className="tune" style={{ width: (Math.max(2, (row.error || 0) / maxError * 100)) + "%" }} /></div><b>{Number.isFinite(row.error) ? (row.error * 100).toFixed(1) + "%" : "—"}</b>
+                        </div>
+                      : [["tune", row.tuning_error], ["test", row.test_error]].map(([kind, value]) => <div className="model-bar-line" key={kind}>
+                          <span>{kind === "tune" ? "Tune" : "Test"}</span><div className="model-bar-track"><i className={kind} style={{ width: (Math.max(2, value / maxError * 100)) + "%" }} /></div><b>{(value * 100).toFixed(1)}%</b>
+                        </div>)}
+                  </div>
+                </div>)}
             </div>
           </details> : null}
         </article>

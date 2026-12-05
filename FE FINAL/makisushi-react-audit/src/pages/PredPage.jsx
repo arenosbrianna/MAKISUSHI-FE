@@ -216,7 +216,7 @@ function YearAhead({ F, S, set, tabbar }) {
   const qk = (id, k) => (L.qty[id] && L.qty[id][k]) || 0;
   const monthly = (k) => sum(ids.map((id) => qk(id, k) * c(id)));
   const fc = L.months.map((_, k) => monthly(k));
-  const part0 = L.origin.slice(8, 10) !== "01";          // the first forecast month starts on the origin date, so it is part of a month
+  const part0 = L.partial_month ?? (L.origin.slice(8, 10) !== "01");
   const originTxt = `${+L.origin.slice(8, 10)} ${MON[+L.origin.slice(5, 7) - 1]}`;
   // the last 12 full months of use, one for each forecast month a year later
   const past = monthsFrom(Math.max(0, LAST - 400), LAST, true).slice(-12);
@@ -276,7 +276,7 @@ function YearAhead({ F, S, set, tabbar }) {
       <div className="grid canvas">
         <div className="panel c8">
           <div className="ph">
-            <h2>Expected ingredient use through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+L.origin.slice(8, 10)} {MON[+L.origin.slice(5, 7) - 1]} {L.origin.slice(0, 4)}</small></h2>
+            <h2>Expected ingredient use through {mlabel(L.months[m1])}{single ? " · " + F[0].name : " (₱ at standard cost)"}<small style={{ fontWeight: 500, color: "var(--muted)", marginLeft: 8 }}>made {+(L.prepared || L.origin).slice(8, 10)} {MON[+(L.prepared || L.origin).slice(5, 7) - 1]} {(L.prepared || L.origin).slice(0, 4)}</small></h2>
             <Info t={`${amountBasis} The forecast is compared with recorded use; shaded ranges describe past forecast accuracy, not a guarantee.`} />
             <div className="rangepick noprint">
               <label>From <b>{mlabel(L.months[m0])}</b><input type="range" min={0} max={11} step={1} value={m0} aria-label="First month" onChange={(e) => { const v = +e.target.value; set({ lr0: v, lr1: Math.max(v, m1) }); }} /></label>

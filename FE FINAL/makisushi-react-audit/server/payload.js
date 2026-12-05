@@ -8,12 +8,34 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const DAY = 864e5;
-// the 12-month forecast of the monthly model (built by scripts/build_long_range.py from the modelling outputs); null when absent
+// Long-range forecast is refreshed by GitHub Actions in the latest plan notes; this JSON is the startup fallback.
 function readJson(name) {
   try { return JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "data", name), "utf8")); }
   catch (e) { console.warn(name + " not found (server/data):", e.message); return null; }
 }
 function readLongRange() { return readJson("long_range.json"); }
+function extractJsonMarker(source, marker) {
+  const at = String(source || "").indexOf(marker);
+  if (at < 0) return null;
+  const start = String(source).indexOf("{", at + marker.length);
+  if (start < 0) return null;
+  let depth = 0, quoted = false, escaped = false;
+  for (let i = start; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    else if (ch === "{") depth++;
+    else if (ch === "}" && --depth === 0) {
+      try { return JSON.parse(source.slice(start, i + 1)); } catch { return null; }
+    }
+  }
+  return null;
+}
 const round = (v, d = 4) => Math.round(v * 10 ** d) / 10 ** d;
 const toUTC = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 const monthYear = (s) => new Date(toUTC(s)).toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -142,11 +164,10 @@ async function buildFromSnapshot() {
   // The GitHub Actions monthly model check is saved in the notes of the plan it wrote.
   const checkRun = runs.filter((r) => r.run_type === "plan" && /Model check /.test(r.notes || "")).pop();
   let weeklyModelCheck = null;
+  const longRange = extractJsonMarker(planRun?.notes, "Long-range forecast evidence:") || readLongRange();
   if (checkRun) {
     const note = checkRun.notes || "";
-    const evidenceText = note.match(/Model selection evidence: (\{.*\})$/)?.[1];
-    let evidence = null;
-    if (evidenceText) { try { evidence = JSON.parse(evidenceText); } catch { /* older or malformed note; use the readable summary below */ } }
+    const evidence = extractJsonMarker(note, "Model selection evidence:");
     const month = note.match(/Model check ([^:]+):/);
     const weeks = note.match(/over the last (\d+) weeks/);
     const decision = note.match(/switched to ([A-Z]+)\.|([A-Z]+) kept\./);
@@ -397,7 +418,7 @@ async function buildFromSnapshot() {
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
     ext: { f, hi, rain, bts, ff }, engine, weeklyModelCheck, opt: optOut,
     upload: { sku, names, bom, prof }, isales, items,
-    longRange: readLongRange(),
+    longRange,
     serviceLevels: readJson("service_levels.json"),
     planRuns: [...planRuns, ...prioRuns].map((r) => ({ id: r.id, owner: r.owner || null, bt: r.bt || null, level: r.level, policy: r.policy, purchase_php: r.purchase_php, status: r.status, objective: r.objective, budget_check: r.budget_check, plan: r.plan, deliveries: r.deliveries })),
     defaultRun: defRun.id,
