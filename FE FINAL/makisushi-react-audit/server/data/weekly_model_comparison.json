@@ -4,10 +4,10 @@
   "current": "HW",
   "metric": "Peso-weighted weekly forecast error",
   "switch_margin_points": 0.5,
-  "reason": "Holt-Winters stayed selected: SARIMA's error was 0.19 percentage points lower and SES was 0.11 points lower. Neither beat the 0.5-point switch threshold.",
+  "reason": "SARIMA was better on 12 of 20 ingredients, passing the majority check; SES was better on 10 of 20. But their overall gains were only 0.19 and 0.11 percentage points, below the 0.5-point switch threshold, so Holt-Winters stayed selected.",
   "scores": [
-    { "model": "HW", "wmape": 0.23932680735831993, "selected": true },
-    { "model": "SES", "wmape": 0.23821806810194904, "selected": false },
-    { "model": "SARIMA", "wmape": 0.2373978524872115, "selected": false }
+    { "model": "HW", "wmape": 0.23932680735831993, "ingredient_wins_vs_current": null, "ingredients_compared": 20, "selected": true },
+    { "model": "SES", "wmape": 0.23821806810194904, "ingredient_wins_vs_current": 10, "ingredients_compared": 20, "selected": false },
+    { "model": "SARIMA", "wmape": 0.2373978524872115, "ingredient_wins_vs_current": 12, "ingredients_compared": 20, "selected": false }
   ]
 }

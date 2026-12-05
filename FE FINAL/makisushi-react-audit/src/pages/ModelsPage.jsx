@@ -37,8 +37,8 @@ export function ModelsPage() {
   const weeklyPicked = weeklyCheck?.chosen || currentWeekly;
   const weeklySelectionReason = actionCheck
     ? weeklyCheck.switched
-      ? `${modelName(weeklyPicked)} replaced the prior model after passing all 3 checks.`
-      : `${modelName(weeklyPicked)} stayed in use; no challenger passed all 3 checks.`
+      ? `${modelName(weeklyPicked)} replaced the prior model after passing all 4 checks.`
+      : `${modelName(weeklyPicked)} stayed in use; no challenger passed all 4 checks.`
     : storedWeeklyComparison?.reason || `The current plan uses ${modelName(currentWeekly)}; no model comparison is saved yet.`;
   const comparison = monthly?.comparison;
   const rollingMonthly = comparison?.mode === "rolling-origin";
@@ -47,8 +47,8 @@ export function ModelsPage() {
   const weeklyMaxError = Math.max(0.01, ...weeklyRows.map((r) => r.wmape));
   const monthlySelectionReason = rollingMonthly
     ? comparison.switched
-      ? (monthlyModelNames[comparison.selected] || comparison.selected) + " replaced " + (monthlyModelNames[comparison.current] || comparison.current) + " after the 12-month comparison."
-      : (monthlyModelNames[comparison.selected] || comparison.selected) + " stayed in use; no alternative improved the score by 0.5 points."
+      ? (monthlyModelNames[comparison.selected] || comparison.selected) + " replaced " + (monthlyModelNames[comparison.current] || comparison.current) + " after passing the overall-error and ingredient-level checks."
+      : (monthlyModelNames[comparison.selected] || comparison.selected) + " stayed in use; no challenger beat both the 0.5-point margin and a majority of ingredients."
     : "Historical comparison only; the saved 12-month forecast has not been automatically reselected.";
 
   return <div className="grid canvas model-admin">
@@ -72,21 +72,29 @@ export function ModelsPage() {
               const selected = actionCheck ? row.model === weeklyPicked : row.selected;
               const score = Number(row.wmape);
               return <div key={row.model} className={`weekly-model-row${selected ? " selected" : ""}`}>
-                <span>{weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{selected ? " · selected" : ""}</span>
+                <span>
+                  {weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{selected ? " · selected" : ""}
+                  <small>{row.model === (actionCheck ? weeklyCheck.current : storedWeeklyComparison?.current)
+                    ? "reference"
+                    : Number.isFinite(row.ingredient_wins_vs_current)
+                      ? "better on " + row.ingredient_wins_vs_current + "/" + row.ingredients_compared + " ingredients"
+                      : ""}</small>
+                </span>
                 <div className="model-bar-track"><i className="tune" style={{ width: `${Math.max(2, score / weeklyMaxError * 100)}%` }} /></div>
                 <b>{(score * 100).toFixed(actionCheck ? 1 : 2)}%</b>
             </div>;
             })}
             <small className="weekly-model-chart-foot">{actionCheck
-              ? "A challenger switches in only if it passes all 3 checks: at least 1 percentage point less error, lower typical error than the current model and baseline, and better error in at least 16 of 24 weekly blocks. " + weeklySelectionReason
+              ? "A switch needs all 4 checks: at least 1 percentage point less overall error, lower typical error than the simple baseline, better in 16 of 24 weekly blocks, and better on a majority of ingredients. " + weeklySelectionReason
               : weeklySelectionReason}</small>
           </div> : <p className="weekly-model-empty">No weekly model comparison is available yet.</p>}
           <div className="model-checks">
-            <div><b>≥1 point</b><span>less forecast error</span></div>
-            <div><b>Lower typical error</b><span>than current and simple weekly baseline</span></div>
-            <div><b>16 of 24</b><span>weekly checks better</span></div>
+            <div><b>1 point</b><span>less overall error</span></div>
+            <div><b>Beats both</b><span>current model and baseline</span></div>
+            <div><b>16 of 24</b><span>weekly blocks better</span></div>
+            <div><b>More than half</b><span>of ingredients better</span></div>
           </div>
-          <small>All 3 checks must pass to switch. Otherwise, it keeps the current model.</small>
+          <small>All 4 checks must pass to switch. Otherwise, it keeps the current model.</small>
         </article>
         <article className="model-card">
           <div className="model-card-head"><h3>12-month forecast</h3><span>{monthly ? "In use" : "Unavailable"}</span></div>
@@ -95,7 +103,7 @@ export function ModelsPage() {
           {comparison?.rows?.length ? <details className="model-compare">
             <summary>{rollingMonthly ? "Compare " + comparison.rows.length + " monthly models" : "Compare tested methods"}</summary>
             <p>{rollingMonthly
-              ? "Money-weighted error over 12 months · " + (comparison.origins?.length || 0) + " rolling forecast starts · a challenger must improve by 0.5 points. " + monthlySelectionReason
+              ? "Money-weighted error over 12 months · " + (comparison.origins?.length || 0) + " rolling forecast starts · a challenger must improve by 0.5 points and be better for most ingredients. " + monthlySelectionReason
               : "Lower error is better. The tuning year selected the model; the test year checks it on unseen data."}</p>
             {!rollingMonthly ? <div className="model-chart-legend"><span><i className="tune" />Tuning year</span><span><i className="test" />Test year</span></div> : null}
             <div className="model-chart" role="group" aria-label="12-month forecast error comparison. Lower bars mean smaller forecast errors.">
@@ -103,7 +111,12 @@ export function ModelsPage() {
                 (rollingMonthly ? (Number.isFinite(a.error) ? a.error : Infinity) : a.tuning_error) -
                 (rollingMonthly ? (Number.isFinite(b.error) ? b.error : Infinity) : b.tuning_error))
                 .map((row) => <div key={row.model} className={`model-chart-row${row.selected ? " selected" : ""}`}>
-                  <div className="model-chart-name">{monthlyModelNames[row.model] || row.model}{row.selected ? <b>Selected</b> : null}</div>
+                  <div className="model-chart-name">
+                    {monthlyModelNames[row.model] || row.model}{row.selected ? <b>Selected</b> : null}
+                    {rollingMonthly && Number.isFinite(row.ingredient_wins_vs_current)
+                      ? <small>{row.ingredient_wins_vs_current}/{row.ingredients_compared} ingredients better than current</small>
+                      : null}
+                  </div>
                   <div className="model-bar-pair">
                     {rollingMonthly
                       ? <div className="model-bar-line">

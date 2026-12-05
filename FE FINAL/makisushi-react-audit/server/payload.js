@@ -175,7 +175,10 @@ async function buildFromSnapshot() {
       model: m[1], wmape: +m[2] / 100, mase: +m[3],
     }));
     const scores = evidence?.scores
-      ? Object.entries(evidence.scores).map(([model, score]) => ({ model, wmape: score.wmape, mase: score.mase, wins_vs_current: score.wins_vs_current }))
+      ? Object.entries(evidence.scores).map(([model, score]) => ({
+          model, wmape: score.wmape, mase: score.mase, wins_vs_current: score.wins_vs_current,
+          ingredient_wins_vs_current: score.ingredient_wins_vs_current, ingredients_compared: score.ingredients_compared,
+        }))
       : noteScores;
     if (scores.length) weeklyModelCheck = {
       month: evidence?.month || month?.[1] || "", weeks: evidence?.weeks || +(weeks?.[1] || 0),
