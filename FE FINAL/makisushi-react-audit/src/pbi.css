@@ -1007,6 +1007,12 @@ tr.click:hover td { background: #F8FAFC; }
 .risk-ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 12px; }
 .stock-switch { align-self: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
 .stock-switch button { min-height: 34px; padding: 5px 10px; }
+.stock-panel .chip.stock-extra { color: #1E40AF; background: #DBEAFE; }
+.stock-status-guide { margin-bottom: 10px; font-size: 12.5px; }
+.stock-status-guide summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+.stock-status-guide dl { display: grid; gap: 8px; margin: 8px 0 0; }
+.stock-status-guide dl > div { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.stock-status-guide dd { margin: 0; }
 .stock-table-wrap { min-width: 0; }
 .pbi-page .stock-table { display: table; }
 .stock-table th { white-space: normal; }

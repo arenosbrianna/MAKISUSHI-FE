@@ -44,6 +44,13 @@ export function planAction(i) {
 export const statusText = (st) => (st.r === "bad" ? "Ran out" : st.r === "warn" ? "Short before delivery" : st.over ? "Overstocked" : "OK");
 const sevOf = (st) => (st.r === "bad" ? 0 : st.r === "warn" ? 1 : st.over ? 2 : 3);
 
+const STOCK_STATUSES = [
+  { tone: "bad", label: "Out of stock", meaning: "No stock is on hand." },
+  { tone: "warn", label: "Low stock", meaning: "Forecast to run short before the next planned delivery, or within the forecast period if no delivery is planned." },
+  { tone: "stock-extra", label: "Extra stock", meaning: "At least 40% of stock, worth ₱300 or more, is forecast to go unused within its shelf life (up to 14 days)." },
+  { tone: "good", label: "Enough stock", meaning: "The forecast shows enough stock to cover expected demand and flags no significant excess." },
+];
+
 function StockStatusPanel({ F }) {
   const { S, set, exp } = useApp();
   const rows = F.map((i) => ({ i, st: stockStatus(i) }));
@@ -72,26 +79,36 @@ function StockStatusPanel({ F }) {
         ))}
       </div>
       {view === "batches" ? <StockBatchTable ingredients={F} showIngredient /> : (
-        <div className="stock-table-wrap">
-          <table className="stock-table">
-            <thead><tr><th scope="col">Ingredient</th><th scope="col">Status</th><th scope="col" className="n">On hand</th><th scope="col">Expires first</th></tr></thead>
-            <tbody>
-              {shown.map(({ i, st }) => {
-                const status = st.r === "bad" ? ["bad", "Out of stock"] : st.r === "warn" ? ["warn", "Low stock"] : st.over ? ["warn", "Extra stock"] : ["good", "OK"];
-                const expiry = batchesOf(i.id)[0]?.[4];
-                return (
-                  <tr key={i.id}>
-                    <th scope="row"><button type="button" className="stock-ingredient" onClick={() => set({ sel: i.id, itab: "risk" })}>{i.name}</button></th>
-                    <td><Chip cls={status[0]}>{status[1]}</Chip></td>
-                    <td className="n">{qty(st.close, i.uom)}</td>
-                    <td>{expiry === undefined ? "–" : fd(expiry, true)}</td>
-                  </tr>
-                );
-              })}
-              {!shown.length && <tr><td colSpan={4} className="empty">No ingredients need attention.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <details className="stock-status-guide">
+            <summary>What the statuses mean</summary>
+            <dl>
+              {STOCK_STATUSES.map(({ tone, label, meaning }) => (
+                <div key={label}><dt><Chip cls={tone}>{label}</Chip></dt><dd>{meaning}</dd></div>
+              ))}
+            </dl>
+          </details>
+          <div className="stock-table-wrap">
+            <table className="stock-table">
+              <thead><tr><th scope="col">Ingredient</th><th scope="col">Status</th><th scope="col" className="n">On hand</th><th scope="col">Expires first</th></tr></thead>
+              <tbody>
+                {shown.map(({ i, st }) => {
+                  const { tone, label } = STOCK_STATUSES[sevOf(st)];
+                  const expiry = batchesOf(i.id)[0]?.[4];
+                  return (
+                    <tr key={i.id}>
+                      <th scope="row"><button type="button" className="stock-ingredient" onClick={() => set({ sel: i.id, itab: "risk" })}>{i.name}</button></th>
+                      <td><Chip cls={tone}>{label}</Chip></td>
+                      <td className="n">{qty(st.close, i.uom)}</td>
+                      <td>{expiry === undefined ? "–" : fd(expiry, true)}</td>
+                    </tr>
+                  );
+                })}
+                {!shown.length && <tr><td colSpan={4} className="empty">No ingredients need attention.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
