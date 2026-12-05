@@ -382,7 +382,7 @@ export function runOutDay(id, withDeliveries = true, scale = 1) {
 // ---- service and loss ----
 // A stock-out event ends in one of two ways (dw.fact_stockout_event.outcome): an EMERGENCY_PURCHASE (bought at the market, the dish was still served;
 // cost = emergency_cost_php) or LOST_SALES (demand not served; cost = shortage_cost_php, the margin lost). Both are counted as stock-outs.
-export const lostMargin = (set, a, b) => sum(D.so.filter((x) => x[0] >= a && x[0] <= b && set.has(x[1])).map((x) => x[4] || 0));
+export const lostMargin = (set, a, b) => sum(D.so.filter((x) => x[0] >= a && x[0] <= b && set.has(x[1]) && !((x[5] || 0) > 0)).map((x) => x[4] || 0));
 // An emergency buy is made from the supplier in whole packs, at least the minimum order, not just the amount that was short; the rest of the pack
 // goes into stock. The cost stays the warehouse's recorded cost of the shortfall (pricing whole packs would count stock that is still there as spent).
 export function emergencyBuy(x) {
