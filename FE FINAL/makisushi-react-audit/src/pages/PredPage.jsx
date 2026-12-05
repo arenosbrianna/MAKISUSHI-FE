@@ -387,7 +387,7 @@ function ImpactPanel({ from, to }) {
   const cols = [["hot", "Hot days", "vs usual weekday"], ["cool", "Cool days", "vs usual weekday"], ["rain", "Rainy days", "vs usual weekday"], ["summer", "Summer", "vs rest of year"]];
   return (
     <div className="panel c5">
-      <div className="ph"><h2>Sales and ingredient use observed on hot or rainy days</h2><span className="note-inline">{fd(imp.fromIdx, true)} to {fd(imp.toIdx, true)}</span></div>
+      <div className="ph"><h2>Sales and ingredient use observed on hot or rainy days</h2></div>
       <div className="tablewrap fitc">
         <table className="heattbl">
           <thead><tr><th></th>{cols.map(([k, l, s]) => <th key={k} className="n">{l}<small>{s}</small></th>)}</tr></thead>

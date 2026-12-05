@@ -58,7 +58,7 @@ solver status) is left to Chapter 4 and is no longer in the dashboard.
 - **Service levels 80% to 99%.** The 14-day plan at each level is stored in the warehouse (`dw.ingredient_optimization_run` plus its plan lines, one run per level), produced by `modelling/.../model_rerun_v18_5/63_plans_by_service_level.py` and loaded by `64_write_plans_by_level.py` (same forecast, Balanced waste penalty, Base budget). The dashboard **opens on 80% (Balanced, the recommended default)**; the admin can choose any level up to 99% on the Purchasing page, and the whole app (orders, deliveries, stock levels, tracking) follows it. The backtest of each level (stockouts, expiry, net cost) is in `server/data/service_levels.json` (`scripts/build_service_levels.py`).
 - **Recommended actions** (Purchasing): promote or use first what is close to expiry (with the dishes to push), top up before a run-out, hold back overstock, smaller orders for high-waste items, limit slow movers, weather and season advice, and raise or relax buffers for the coming month. Logic in `src/pages/recommend.js`.
 - **Live weather** (`/api/weather`, Open-Meteo forecast API, cached 30 minutes): feels-like temperature at 14:00 for the last days, today and the next 16 days, with PAGASA heat classes and the Philippine season (hot dry/summer March to May, rainy June to November, cool dry December to February).
-- **Summer and hot-day effect on sales** (`src/lib/seasons.js`), measured on the real POS period (since 1 Dec 2025): mango shakes and juice and Drinks & Shakes sell clearly more in summer and on hot days; overall sales do not move; desserts sell almost nothing in 2026, so no effect can be measured. Only one summer of real data exists.
+- **Summer and hot-day effect on sales** (`src/lib/seasons.js`), measured over the available POS period (since 1 Dec 2025): mango shakes and juice and Drinks & Shakes sell clearly more in summer and on hot days; overall sales do not move; desserts have too few sales in 2026 for a reliable comparison. The comparison covers one summer.
 
 ## Round 4: report-style layout, near-expiry alerts via Telegram
 
@@ -124,7 +124,7 @@ a "Recommendations" card with the prescriptive text, and a What-If page with a s
 
 - Daily prep: the arrow on the top dish compares its sales in the last 4 weeks with the 4 weeks before, only when it sold 10+ units before, and never above 100%. Dishes moving most shows the change in units. Change badges stop at 100%+.
 - Forecast > Up to 1 year is a line chart (solid used, dashed forecast). Overview waste per week is bars with a 4-period average line.
-- Weather: "Does the weather change sales?" compares hot days, cool days, rainy days (rain history from Open-Meteo, `ext.rain`) and summer with the usual weekday. No "real/generated" wording anywhere.
+- Weather: "Does the weather change sales?" compares hot days, cool days, rainy days (rain history from Open-Meteo, `ext.rain`) and summer with the usual weekday.
 - The page is called Waste. The Suppliers and prices tab is removed (the plan shows each supplier; Reports has the price list).
 
 ## Round 13
