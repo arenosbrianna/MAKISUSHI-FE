@@ -7,6 +7,17 @@ const weeklyCandidates = [
   ["SES", "SES", "Uses recent demand to estimate near-term use"],
   ["SARIMA", "SARIMA", "Looks for repeating patterns in past demand"],
 ];
+const monthlyModelNames = {
+  HW_MONTHLY: "Holt-Winters monthly",
+  FLAT12: "Past-year average",
+  DECOMP: "Seasonal pattern",
+  SNAIVE12: "Same month last year",
+  HYBRID: "Combined forecast",
+  HW_EXT: "Daily Holt-Winters",
+  SES_EXT: "Daily simple smoothing (SES)",
+  SARIMA_EXT: "Daily SARIMA",
+  SARIMA_MONTHLY: "Monthly SARIMA",
+};
 const date = (value) => {
   if (!value) return "Date unavailable";
   const d = new Date(`${value}T00:00:00Z`);
@@ -37,7 +48,17 @@ export function ModelsPage() {
           <strong>{monthly ? (monthly.model === "HW_MONTHLY" ? "Holt-Winters monthly" : modelName(monthly.model)) : "No model loaded"}</strong>
           <p>Estimates ingredient needs month by month for budgeting and supplier planning. It follows yearly patterns in past use.</p>
           <small>{monthly ? `Forecast prepared ${date(monthly.origin)}` : "Monthly forecast data is not available."}</small>
-          <div className="model-rule">This is separate from the weekly model check. The current 12-month forecast uses Holt-Winters; GitHub Actions does not compare monthly-model alternatives.</div>
+          <div className="model-rule">Chosen by comparing 12-month forecasts with past results. The weekly GitHub Actions check does not choose this model.</div>
+          {monthly?.comparison?.rows?.length ? <details className="model-compare">
+            <summary>Compare 12-month alternatives</summary>
+            <p>Lower error is better. The tuning year chose the model; the separate test year checks it on unseen data.</p>
+            <div className="tablewrap"><table><thead><tr><th>Forecast method</th><th>Tuning year</th><th>Test year</th></tr></thead>
+              <tbody>{[...monthly.comparison.rows].sort((a, b) => a.tuning_error - b.tuning_error).map((row) => <tr key={row.model} className={row.selected ? "model-compare-selected" : ""}>
+                <th scope="row">{monthlyModelNames[row.model] || row.model}{row.selected ? <span>Selected</span> : null}</th>
+                <td>{(row.tuning_error * 100).toFixed(1)}%</td><td>{(row.test_error * 100).toFixed(1)}%</td>
+              </tr>)}</tbody>
+            </table></div>
+          </details> : null}
         </article>
       </div>
     </section>

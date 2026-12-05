@@ -304,5 +304,66 @@
 "6": 0.0647,
 "12": 0.0532
 },
-"note": "Monthly Holt-Winters, damped trend and yearly season, spread to days with weekday, payday and holiday factors. Error = typical error of each ingredient's total over the next N months on the test year (Chapter 4, Table 4.2.2.6.2)."
+"note": "Monthly Holt-Winters, damped trend and yearly season, spread to days with weekday, payday and holiday factors. Error = typical error of each ingredient's total over the next N months on the test year (Chapter 4, Table 4.2.2.6.2).",
+"comparison": {
+  "horizon_months": 12,
+  "selected": "HW_MONTHLY",
+  "selection_basis": "Lowest error in the tuning year; the separate test year checks performance on unseen data.",
+  "rows": [
+    {
+      "model": "SNAIVE12",
+      "tuning_error": 0.052434583015900635,
+      "test_error": 0.04621024108043066,
+      "selected": false
+    },
+    {
+      "model": "DECOMP",
+      "tuning_error": 0.05422150982483737,
+      "test_error": 0.046211768837304594,
+      "selected": false
+    },
+    {
+      "model": "FLAT12",
+      "tuning_error": 0.05124270026497997,
+      "test_error": 0.04679854989348552,
+      "selected": false
+    },
+    {
+      "model": "HYBRID",
+      "tuning_error": 0.061043238923379234,
+      "test_error": 0.05139409963287717,
+      "selected": false
+    },
+    {
+      "model": "HW_MONTHLY",
+      "tuning_error": 0.044629625284376896,
+      "test_error": 0.05323195142766228,
+      "selected": true
+    },
+    {
+      "model": "SES_EXT",
+      "tuning_error": 0.08597296066738601,
+      "test_error": 0.0538861184947165,
+      "selected": false
+    },
+    {
+      "model": "SARIMA_EXT",
+      "tuning_error": 0.0709407822122567,
+      "test_error": 0.058864018418407556,
+      "selected": false
+    },
+    {
+      "model": "SARIMA_MONTHLY",
+      "tuning_error": 0.1561766542318811,
+      "test_error": 0.058872203281563305,
+      "selected": false
+    },
+    {
+      "model": "HW_EXT",
+      "tuning_error": 0.06820271328891953,
+      "test_error": 0.06282081269914354,
+      "selected": false
+    }
+  ]
+}
 }

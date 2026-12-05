@@ -1055,6 +1055,15 @@ tr.click:hover td { background: #F8FAFC; }
 .model-candidates span.current { border-color: #86EFAC; background: #DCFCE7; color: #14532D; font-weight: 700; }
 .model-rule { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); color: #475569; font-size: 11px; line-height: 1.45; }
 .model-rule b { color: var(--ink); }
+.model-compare { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.model-compare > summary { cursor: pointer; color: var(--accent); font-size: 11px; font-weight: 700; }
+.model-compare > p { margin: 6px 0; color: var(--muted); font-size: 11px; }
+.model-compare table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.model-compare th, .model-compare td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.model-compare thead th { color: var(--muted); font-size: 10px; }
+.model-compare-selected th, .model-compare-selected td { background: #F0FDF4; }
+.model-compare tbody th { font-weight: 600; }
+.model-compare tbody th span { margin-left: 6px; color: #166534; font-size: 10px; }
 @media (max-width: 760px) { .model-cards { grid-template-columns: 1fr; } }
 
 .plan-budget-context { margin: 0 0 8px; color: var(--muted); font-size: 12px; }

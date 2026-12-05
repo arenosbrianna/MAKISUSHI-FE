@@ -30,7 +30,31 @@ origin = d.date.min().date().isoformat()
 a = pd.read_csv(src / "accuracy_by_horizon.csv")
 a = a[(a.model == "HW_MONTHLY") & (a.window == "test year")]
 err = {str(r.months): round(float(r.total_wmape_by_ingredient), 4) for r in a.itertuples()}
+comparison = None
+contest = src / "contest"
+summary_path, winners_path = contest / "contest_summary.csv", contest / "contest_winners.csv"
+if summary_path.exists() and winners_path.exists():
+    scores = pd.read_csv(summary_path)
+    scores = scores[(scores.months == 12) & scores.model.isin([
+        "DECOMP", "FLAT12", "SNAIVE12", "HW_EXT", "SES_EXT", "SARIMA_EXT", "HW_MONTHLY", "SARIMA_MONTHLY", "HYBRID"
+    ])]
+    score_map = {(r.window, r.model): float(r.error) for r in scores.itertuples()}
+    winners = pd.read_csv(winners_path)
+    selected = winners.loc[winners.months == 12, "winner"]
+    if len(selected):
+        comparison = {
+            "horizon_months": 12,
+            "selected": str(selected.iloc[0]),
+            "selection_basis": "Lowest error in the tuning year; the separate test year checks how it performed on unseen data.",
+            "rows": [
+                {"model": model, "tuning_error": score_map.get(("tuning year", model)),
+                 "test_error": score_map.get(("test year", model)), "selected": model == str(selected.iloc[0])}
+                for model in ["HW_MONTHLY", "FLAT12", "DECOMP", "SNAIVE12", "HYBRID", "HW_EXT", "SES_EXT", "SARIMA_EXT", "SARIMA_MONTHLY"]
+                if ("tuning year", model) in score_map and ("test year", model) in score_map
+            ],
+        }
 json.dump({"model": "HW_MONTHLY", "origin": origin, "months": months, "qty": by, "error_by_horizon_months": err,
+           "comparison": comparison,
            "note": "Monthly Holt-Winters, damped trend and yearly season, spread to days with weekday, payday and holiday factors. "
                    "Error = typical error of each ingredient's total over the next N months on the test year (Chapter 4, Table 4.2.2.6.2)."},
           open(out, "w"), indent=0)
