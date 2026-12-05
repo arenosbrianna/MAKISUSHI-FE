@@ -1,8 +1,9 @@
 // Slicers (Power BI style): one slim row of drop-downs across the top of the page. Only the filters that change something on the page
 // (and tab) that is open are shown, and the ingredient list only offers the ingredients the other filters leave.
-import { D, N, ING, MONTHS, dateOf, D0 } from "../lib/model.js";
+import { D, N, ING, MONTHS, dateOf, D0, win, fd } from "../lib/model.js";
 import { useApp } from "../AppContext.js";
 import { SHORT_RANGE as SHORTS, rangeChoices, tabOf, chanName } from "../lib/constants.js";
+import { Info } from "./ui.jsx";
 
 const RESET = { wyear: "", year: null, month: "", range: 90, cat: "", chan: "", ing: 0, sup: 0, store: "", sel: 0 };
 
@@ -30,6 +31,7 @@ export function filtersFor(S) {
 export function Controls() {
   const { S, set } = useApp();
   const use = filtersFor(S);
+  const period = win(S);
   const yrs = [...new Set(Array.from({ length: N }, (_, i) => dateOf(i).getUTCFullYear()))].sort((x, y) => y - x);
   const suppliers = [...new Map(ING.filter((i) => !S.store || i.store === S.store).map((i) => [i.sup, i.supname])).entries()].sort((a, b) => (a[1] < b[1] ? -1 : 1));
   const ingredients = ING.filter((i) => (!S.store || i.store === S.store) && (!S.sup || i.sup === S.sup)).sort((a, b) => (a.name < b.name ? -1 : 1));
@@ -55,7 +57,7 @@ export function Controls() {
 
   return (
     <>
-      {use.period && slicer("Period", (
+      {use.period && slicer(<>Period <Info t={`Exact dates covered: ${fd(period.a, true)} to ${fd(period.b, true)}.`} /></>, (
         <select id="f-period" value={periodCur} onChange={(e) => onPeriod(e.target.value)}>
           <optgroup label="Recent">
             {rangeChoices().map((r) => <option key={r[0]} value={"d:" + r[0]}>{SHORTS[r[0]] ? "Last " + SHORTS[r[0]] : "All data"}</option>)}

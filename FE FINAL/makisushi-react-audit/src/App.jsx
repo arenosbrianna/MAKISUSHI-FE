@@ -2,16 +2,8 @@
 // Power BI report: a top bar, a row of slicers across the top of the page, and the pages in a navigation sidebar on the left.
 import { Fragment, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AppCtx } from "./AppContext.js";
-import { initModel, selectPlan, LAST, D0, fd, fdAsOf, filtered, win, MONTHS, D } from "./lib/model.js";
-import { NAVN, PAGES, NAV_GROUPS, HEADS, SHORT_RANGE, SUBTABS, tabOf } from "./lib/constants.js";
-
-// the period label and exact dates shown beside applicable page titles
-const PERIOD_PAGES = new Set(["today", "inv", "waste", "sales", "reports"]);
-function PeriodLabel({ S }) {
-  const w = win(S);
-  const name = S.year ? (S.month === "" ? String(S.year) : `${MONTHS[+S.month]} ${S.year}`) : SHORT_RANGE[S.range] ? `Last ${SHORT_RANGE[S.range]}` : "All data";
-  return <details className="pagewin"><summary>{name}</summary><span className="pagewin-dates">{fd(w.a, true)} to {fd(w.b, true)}</span></details>;
-}
+import { initModel, selectPlan, LAST, D0, fdAsOf, filtered, D } from "./lib/model.js";
+import { NAVN, PAGES, NAV_GROUPS, HEADS, SUBTABS, tabOf } from "./lib/constants.js";
 import { downloadCsv } from "./lib/actions.js";
 import { TipLayer } from "./components/ui.jsx";
 import { Controls, filtersFor } from "./components/Controls.jsx";
@@ -228,7 +220,6 @@ export default function App() {
             <div className="pagehead">
               <h1>{h[0]}</h1>
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
-              {PERIOD_PAGES.has(S.page) && <PeriodLabel S={S} />}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {body}

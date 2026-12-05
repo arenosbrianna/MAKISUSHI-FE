@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import { D, LAST, BYID, ING, win, fd, fdAsOf, fiso, series, wasteIn, purchaseValue, firstArrival, staffPerDay, isWalkin, fcRange } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, sum, packQty } from "../lib/format.js";
-import { Info } from "../components/ui.jsx";
 import { Icon } from "../components/Icons.jsx";
 import { HBars, ComboChart, Donut, rankWithShare } from "../components/Charts.jsx";
 import { useApp } from "../AppContext.js";
@@ -14,6 +13,12 @@ import { stockStatus, statusText, planAction } from "./InvPage.jsx";
 import { confidence } from "./PredPage.jsx";
 
 const stamp = () => new Date().toISOString().slice(0, 10);
+const REPORT_GROUPS = [
+  ["Purchasing & prep", ["orders", "prep"]],
+  ["Stock & waste", ["stock", "waste"]],
+  ["Sales & forecast", ["sales", "forecast", "use"]],
+  ["Reference", ["prices"]],
+];
 
 // the report as a printable page (the browser's print dialog offers Save as PDF): title, the numbers, the chart and the whole table
 function printReport(r, chartEl, dataDate, toast) {
@@ -157,25 +162,31 @@ export function ReportsPage({ F }) {
   const r = reports.find((x) => x.id === S.report) || reports[0];
   const asof = fdAsOf(LAST);
   return (
-    <div className="grid canvas" style={{ gridTemplateRows: "auto minmax(0, 1.25fr) minmax(0, 1fr)" }}>
+    <div className="grid canvas reports-layout">
       <div className="panel c3 r3 replist">
-        <div className="ph"><h2>Reports</h2></div>
-        {reports.map((x) => (
-          <button key={x.id} type="button" className="rep-item" aria-pressed={x.id === r.id} onClick={() => set({ report: x.id })}>
-            <Icon name="reports" size={18} /><span><b>{x.title}</b><small>{x.period ? "Period filter" : "Today"} · {num(x.rows.length - 1)} rows</small></span>
-          </button>
-        ))}
+        <div className="ph"><h2>Choose a report</h2><span className="note-inline">{reports.length} reports</span></div>
+        {REPORT_GROUPS.map(([group, ids]) => {
+          const items = ids.map((id) => reports.find((x) => x.id === id)).filter(Boolean);
+          return <section className="rep-group" key={group}>
+            <h3>{group}</h3>
+            {items.map((x) => (
+              <button key={x.id} type="button" className="rep-item" aria-pressed={x.id === r.id} onClick={() => set({ report: x.id })}>
+                <Icon name="reports" size={18} /><span><b>{x.title}</b><small>{num(x.rows.length - 1)} rows</small></span>
+              </button>
+            ))}
+          </section>;
+        })}
       </div>
       <div className="panel c9">
         <div className="ph">
-          <h2>{r.title}</h2>{r.period && <Info t={"Covers " + r.period + "."} />}
+          <h2>{r.title}</h2>
           <div className="rep-actions noprint">
             <button className="btn pri" type="button" onClick={() => printReport(r, chartRef.current, asof, toast)}>Download PDF</button>
             {r.messages && r.messages.length ? <button className="btn" type="button" onClick={() => copyText(r.messages.map((m) => m.text).join("\n\n"), false, toast)}>Copy supplier messages</button> : null}
             <button className="btn" type="button" onClick={() => downloadCsv(`makisushi_${r.file}_${stamp()}.csv`, r.rows, toast)}>Download CSV</button>
           </div>
         </div>
-        <p className="rep-d">{r.desc} <span className="chip flat" data-t={"Data as of " + asof + (r.period ? ", " + r.period : "")}>Made {new Date().toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</span></p>
+        <p className="rep-d">{r.desc} <span className="chip flat">Data through {asof}</span></p>
         <dl className="rep-f">{r.facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl>
       </div>
       <div className="panel c9" ref={chartRef}>
@@ -183,7 +194,7 @@ export function ReportsPage({ F }) {
         {r.chart}
       </div>
       <div className="panel c9">
-        <div className="ph"><h2>The report</h2><span className="note-inline">first {Math.min(10, r.rows.length - 1)} of {num(r.rows.length - 1)} rows · all in the download</span></div>
+        <div className="ph"><h2>Preview</h2><span className="note-inline">Showing {Math.min(10, r.rows.length - 1)} of {num(r.rows.length - 1)} rows · downloads include all rows</span></div>
         <div className="tablewrap">
           <table>
             <thead><tr>{r.rows[0].map((h) => <th key={h}>{h}</th>)}</tr></thead>

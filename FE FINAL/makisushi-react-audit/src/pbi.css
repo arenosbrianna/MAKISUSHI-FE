@@ -48,7 +48,7 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
   border-bottom: 1px solid #E5E7EB;
 }
 .pbi-slicers .slc { display: flex; flex-direction: column; gap: 2px; min-width: 0; margin: 0; }
-.pbi-slicers .slc > span { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .2px; }
+.pbi-slicers .slc > span { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .2px; }
 .pbi-slicers select { min-width: 0; width: auto; max-width: 190px; min-height: 28px; padding: 3px 26px 3px 8px; font-size: 12.5px; border-radius: 6px; }
 .pbi-slicers .reset { margin: 0; align-self: flex-end; min-height: 28px; padding: 3px 8px; font-size: 12.5px; border: 0; text-decoration: underline; background: transparent; color: var(--accent); cursor: pointer; }
 
@@ -372,14 +372,6 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
   .modelcard, .matrix { grid-template-columns: 1fr; }
 }
 
-/* the period a page covers, beside its title */
-.pagehead .pagewin { display: inline-flex; align-items: center; gap: 0 7px; margin-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; }
-.pagehead .pagewin > summary { list-style: none; cursor: pointer; white-space: nowrap; }
-.pagehead .pagewin > summary::-webkit-details-marker { display: none; }
-.pagehead .pagewin > summary::after { content: "⌄"; margin-left: 6px; color: #64748B; font-size: 11px; }
-.pagehead .pagewin[open] > summary::after { content: "⌃"; }
-.pagewin-dates { padding-left: 7px; border-left: 1px solid #CBD5E1; white-space: nowrap; }
-
 /* year tick boxes on the Sales "year by year" chart */
 .yearpick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 2px 0 8px; }
 .yearpick .rd { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -553,7 +545,6 @@ tr.click:hover td { background: #F8FAFC; }
   .pbi-page { padding: 8px 12px 8px; }
   .pbi-page .pagehead { min-height: 28px; margin: 0 0 6px; }
   .pbi-page .pagehead h1 { font-size: 17px; }
-  .pagehead .pagewin { font-size: 11.5px; padding: 2px 8px; }
   .pb-head { margin-bottom: 8px; gap: 6px 10px; }
   .pb-head > .seg.tabs { top: 8px; right: 12px; }
   .pb-head > .seg.tabs button { min-height: 26px; padding: 3px 12px; font-size: 12.5px; }
@@ -750,14 +741,18 @@ tr.click:hover td { background: #F8FAFC; }
 .canvas .ph .seg { margin-left: auto; }
 
 /* reports: the list, and the selected report */
+.reports-layout { grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr); }
 .canvas > .panel.r3 { grid-row: span 3; }
 .replist { gap: 6px; overflow-y: auto; }
+.rep-group { display: grid; gap: 5px; }
+.rep-group h3 { margin: 7px 2px 2px; color: #64748B; font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .rep-item { display: flex; align-items: center; gap: 10px; text-align: left; width: 100%; padding: 10px 12px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; font: inherit; font-size: 13.5px; color: var(--ink); cursor: pointer; }
 .rep-item:hover { border-color: var(--accent); }
 .rep-item small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; margin-top: 1px; }
+.rep-item > span { min-width: 0; flex: 1 1 auto; }
 .rep-item[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .rep-item svg { flex: none; }
-.rep-actions { margin-left: auto; display: flex; gap: 8px; }
+.rep-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px; }
 .rep-actions .btn { min-height: 32px; padding: 5px 14px; font-size: 12.5px; }
 .rep-d { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .rep-f { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
@@ -765,6 +760,12 @@ tr.click:hover td { background: #F8FAFC; }
 .rep-f dt { font-size: 11.5px; color: var(--muted); }
 .rep-f dd { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .note-inline { margin-left: auto; font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) {
+  .reports-layout { grid-template-rows: auto; grid-auto-rows: auto; }
+  .reports-layout > .replist, .reports-layout > .panel { grid-column: 1 / -1; }
+  .reports-layout > .replist { grid-row: auto; }
+  .reports-layout > .panel { min-height: 0; }
+}
 @media print { #printarea .rep-chart svg { max-width: 100%; height: auto; } #printarea h3 { margin: 14px 0 6px; font-size: 14px; } #printarea .rc { height: auto !important; } }
 
 /* a table that has few rows fills its card */
