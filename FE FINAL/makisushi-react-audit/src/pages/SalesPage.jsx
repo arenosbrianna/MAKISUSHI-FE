@@ -41,8 +41,8 @@ export function SalesPage({ F }) {
   const inCat = (r) => (ci < 0 || r[1] === ci) && (chi < 0 || r[2] === chi);
   const rows = D.sales.filter((r) => r[0] >= w.a && r[0] <= w.b && inCat(r));
   const prev = D.sales.filter((r) => r[0] >= w.pa && r[0] <= w.pb && inCat(r));
-  const net = sum(rows.map((r) => r[3])), lines = sum(rows.map((r) => r[5])), qn = sum(rows.map((r) => r[4]));
-  const netP = sum(prev.map((r) => r[3])), linesP = sum(prev.map((r) => r[5])), qnP = sum(prev.map((r) => r[4]));
+  const net = sum(rows.map((r) => r[3])), qn = sum(rows.map((r) => r[4]));
+  const netP = sum(prev.map((r) => r[3])), qnP = sum(prev.map((r) => r[4]));
   const hasPrev = w.pb >= 0 && w.pa <= w.pb;
 
   // categories: share in the period
@@ -174,8 +174,6 @@ export function SalesPage({ F }) {
       <div className="pb-head">
         <Kpis>
           <Kpi label="Net sales" value={peso(net)} delta={hasPrev ? deltaEl(net, netP, (x) => peso(x), false) : ""} info="Sales after discounts, before ingredient and other operating costs." onGo={goto} />
-          <Kpi label="Average sales per recorded line" value={peso(lines ? net / lines : 0, 0)} delta={hasPrev && linesP ? deltaEl(net / (lines || 1), netP / linesP, (x) => peso(x, 0), false) : ""}
-            info="Net sales divided by recorded menu-item lines. This is not the average customer receipt." onGo={goto} />
           <Kpi label="Items sold" value={num(qn)} delta={hasPrev ? deltaEl(qn, qnP, num, false) : ""}
             info="Total individual menu items sold in the selected period. This is not the number of receipts or unique dishes." onGo={goto} />
           <Kpi label="Change vs same days last year" value={yoy === null ? "–" : (yoy >= 0 ? "+" : "−") + Math.abs(yoy * 100).toFixed(1) + "%"}

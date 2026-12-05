@@ -20,7 +20,6 @@ const HORIZONS = [[1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year
 const mlabel = (ym) => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 // the "Not in the forecast" line of both What to expect panels, word for word the same: events the past use cannot show
 const NOT_IN = "new dishes, price changes, supplier stops or typhoon closures";
-const FORECAST_EXPLAIN = "Forecast: estimated ingredient amounts needed over the next 14 days to meet expected menu demand, based on past sales and recipes. Some ingredients also include recorded staff or other kitchen use. These are ingredient amounts, not sales or purchase spending.";
 // a change said with "about": pesos to the nearest ₱100, quantities to two significant figures
 const aboutQ = (v, single) => { if (!single) return Math.round(v / 100) * 100; if (!v) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(v))) - 1); return Math.round(v / p) * p; };
 const horizonText = (n) => (n === 1 ? "month" : n === 12 ? "12 months" : n + " months");
@@ -139,7 +138,6 @@ function NextTwoWeeks({ F, tabbar }) {
         </Kpis>
         {tabbar}
       </div>
-      <p className="forecast-intro">{FORECAST_EXPLAIN}</p>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.25fr) minmax(0, 1fr)" }}>
         <div className="panel c8">
           <div className="ph"><h2>Expected ingredient use{single ? " · " + F[0].name : " (₱ at standard cost)"}</h2>
@@ -158,8 +156,8 @@ function NextTwoWeeks({ F, tabbar }) {
             notes={topRows.map((r) => confNote(r[2]))} label="Biggest expected use" labelWidth={130} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>By supplier, next {n14} days</h2><Info t="Expected ingredient-use value by supplier, valued at standard ingredient cost. The percentage is each supplier's share of the total expected-use value; it is not the amount to order." /></div>
-          <HBars fill items={supItems.map(([n, v]) => [n, v])} fmt={(v) => kpeso(v) + " · " + (supTotal ? (v / supTotal * 100).toFixed(0) : 0) + "%"} axis={kpeso} labelWidth={110} label="Expected use by supplier" />
+          <div className="ph"><h2>By supplier, next {n14} days</h2><Info t="Expected ingredient use valued at standard ingredient cost. This is the share of forecast use by supplier, not purchase spending or an order amount." /></div>
+          <Donut items={supItems} fmt={kpeso} legendUnit="peso" center={kpeso(supTotal)} sub="total use" size="auto" label="Forecast ingredient-use value by supplier" />
         </div>
       </div>
     </>
@@ -182,7 +180,6 @@ function ByIngredient({ F }) {
     <div className="grid canvas">
       <div className="panel c12">
         <div className="ph"><h2>Expected use by ingredient: last 3 weeks and next {n14} days</h2></div>
-        <p className="metric-explanation">{FORECAST_EXPLAIN}</p>
         <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
           {rows.length ? rows.map((r) => (
             <button key={r.i.id} type="button" className="fcard" data-t={"Historical range over " + n14 + " days, based on past actual use"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
@@ -474,11 +471,11 @@ function WeatherPanels({ S, set }) {
         </div>
       </div>
       <div className="panel c8">
-        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="Use index: each open day's ingredient use divided by that calendar year's average open-day use, averaged by month. 100 is that year's average daily use. It describes past seasonality, not a forecast." /></div>
+        <div className="ph"><h2>Hot and busy months</h2><span className="note-inline">{S.wyear ? S.wyear : "all years"}</span><Info t="Use index (% of yearly average): each open day's ingredient use is compared with that calendar year's average open-day use, then averaged by month. 100 means average use; above 100 means more use than average; below 100 means less. This describes past seasonality, not a forecast." /></div>
         <HeatChart labelWidth={78} rowH={44} cols={MON} rows={[
           { name: "Feels like °C", cells: hv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no heat data`) : cellOf(heatHex((v - hmn) / (hmx - hmn || 1)), v.toFixed(0), `${MON[m]}: average heat index ${v.toFixed(1)} °C`))) },
           { name: "PH season", cells: MON.map((_, m) => { const s = seasonOfIso("2026-" + String(m + 1).padStart(2, "0") + "-15"); return cellOf(s.key === "summer" ? "#F6C28B" : s.key === "rainy" ? "#BCD0F0" : "#BFE3DC", s.key === "summer" ? "Hot" : s.key === "rainy" ? "Rain" : "Cool", MON[m] + ": " + s.label); }) },
-          { name: "Use vs yearly avg", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales in this year`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0), `${MON[m]}: average daily ingredient use was ${v.toFixed(0)}% of that year's average`))) },
+          { name: "Use index", cells: dv.map((v, m) => (v === null ? cellOf("#E5E7EB", "–", `${MON[m]}: no sales in this year`) : cellOf(heatHex((v - dmn) / (dmx - dmn || 1)), v.toFixed(0), `${MON[m]}: average use was ${v.toFixed(0)}% of the yearly average; 100 is average, above 100 is more, below 100 is less`))) },
         ]} />
       </div>
     </>
