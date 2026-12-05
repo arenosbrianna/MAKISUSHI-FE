@@ -133,11 +133,28 @@ async function buildFromSnapshot() {
 
   // ---- forecast runs: the latest backtest (accuracy, test window) and the latest plan (next 16 days) ----
   const runs = await q(`select run_id, run_type, train_end_date, holdout_start, holdout_end, weekly_wmape_peso,
-                               bias_peso, model_version, is_selected
+                               bias_peso, model_version, is_selected, notes
                         from dw.ingredient_forecast_run order by run_id`);
   const btRun = runs.filter((r) => r.run_type === "backtest").pop();
   const planRun = runs.filter((r) => r.run_type === "plan").pop();
   if (!btRun || !planRun) throw new Error("No backtest or plan run found in dw.ingredient_forecast_run");
+
+  // The GitHub Actions monthly model check is saved in the notes of the plan it wrote.
+  const checkRun = runs.filter((r) => r.run_type === "plan" && /Model check /.test(r.notes || "")).pop();
+  let weeklyModelCheck = null;
+  if (checkRun) {
+    const note = checkRun.notes || "";
+    const month = note.match(/Model check ([^:]+):/);
+    const weeks = note.match(/over the last (\d+) weeks/);
+    const decision = note.match(/switched to ([A-Z]+)\.|([A-Z]+) kept\./);
+    const scores = [...note.matchAll(/(HW|SES|SARIMA) ([\d.]+)% \(MASE ([\d.]+)\)/g)].map((m) => ({
+      model: m[1], wmape: +m[2] / 100, mase: +m[3],
+    }));
+    if (scores.length) weeklyModelCheck = {
+      month: month?.[1] || "", weeks: +(weeks?.[1] || 0), chosen: decision?.[1] || decision?.[2] || "",
+      train_end: checkRun.train_end_date, scores,
+    };
+  }
 
   const fcRows = await q(`select f.ingredient_id, f.target_date, f.forecast_qty, f.lower80, f.upper80, f.model_name
                           from dw.fact_ingredient_forecast f
@@ -370,7 +387,7 @@ async function buildFromSnapshot() {
     meta, ing, series, waste, reasons, so, outcomes, cats, chans, sales, batches, fdates, fc, wmape,
     plan, deliveries, dishes, mcmp, pering, perm, btd, icost,
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
-    ext: { f, hi, rain, bts, ff }, engine, opt: optOut,
+    ext: { f, hi, rain, bts, ff }, engine, weeklyModelCheck, opt: optOut,
     upload: { sku, names, bom, prof }, isales, items,
     longRange: readLongRange(),
     serviceLevels: readJson("service_levels.json"),

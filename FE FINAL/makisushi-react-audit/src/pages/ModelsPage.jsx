@@ -26,10 +26,12 @@ const date = (value) => {
 
 export function ModelsPage() {
   const weekly = D.engine || {};
+  const weeklyCheck = D.weeklyModelCheck;
   const monthly = D.longRange;
   const currentWeekly = weekly.model;
   const comparison = monthly?.comparison;
   const maxError = Math.max(0.01, ...(comparison?.rows || []).flatMap((r) => [r.tuning_error, r.test_error]));
+  const weeklyMaxError = Math.max(0.01, ...(weeklyCheck?.scores || []).map((r) => r.wmape));
 
   return <div className="grid canvas model-admin">
     <section className="panel c12">
@@ -41,6 +43,15 @@ export function ModelsPage() {
           <p>Next 14 days · data through {date(weekly.train_end)}</p>
           <div className="model-candidate-label">GitHub Actions compares monthly</div>
           <div className="model-candidates">{weeklyCandidates.map(([key, label, hint]) => <span key={key} title={hint} className={currentWeekly === key ? "current" : ""}>{label}{currentWeekly === key ? " · in use" : ""}</span>)}</div>
+          {weeklyCheck?.scores?.length ? <div className="weekly-model-chart">
+            <div className="weekly-model-chart-head">Latest check · {weeklyCheck.month}<small>Peso-weighted forecast error · lower is better</small></div>
+            {[...weeklyCheck.scores].sort((a, b) => a.wmape - b.wmape).map((row) => <div key={row.model} className={`weekly-model-row${row.model === weeklyCheck.chosen ? " selected" : ""}`}>
+              <span>{weeklyCandidates.find((m) => m[0] === row.model)?.[1] || row.model}{row.model === weeklyCheck.chosen ? " · selected" : ""}</span>
+              <div className="model-bar-track"><i className="tune" style={{ width: `${Math.max(2, row.wmape / weeklyMaxError * 100)}%` }} /></div>
+              <b>{(row.wmape * 100).toFixed(1)}%</b><small>MASE {row.mase.toFixed(2)}</small>
+            </div>)}
+            <small className="weekly-model-chart-foot">MASE below 1 beats the simple weekly baseline.</small>
+          </div> : <p className="weekly-model-empty">Scores appear here after GitHub Actions records a monthly check.</p>}
           <div className="model-checks">
             <div><b>≥1 point</b><span>less forecast error</span></div>
             <div><b>Lower typical error</b><span>than current and simple weekly baseline</span></div>

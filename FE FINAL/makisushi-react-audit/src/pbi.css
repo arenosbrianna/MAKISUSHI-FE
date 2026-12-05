@@ -1052,6 +1052,15 @@ tr.click:hover td { background: #F8FAFC; }
 .model-candidates { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .model-candidates span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #FFF; color: #475569; font-size: 11px; }
 .model-candidates span.current { border-color: #86EFAC; background: #DCFCE7; color: #14532D; font-weight: 700; }
+.weekly-model-chart { margin-top: 10px; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: #FFF; }
+.weekly-model-chart-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; color: #334155; font-size: 11px; font-weight: 700; }
+.weekly-model-chart-head small { color: var(--muted); font-size: 10px; font-weight: 400; }
+.weekly-model-row { display: grid; grid-template-columns: 82px minmax(30px, 1fr) 34px 58px; align-items: center; gap: 6px; min-height: 25px; padding: 3px 4px; border-radius: 5px; color: #475569; font-size: 10px; }
+.weekly-model-row.selected { background: #F0FDF4; color: #166534; font-weight: 650; }
+.weekly-model-row > b { color: #334155; font-size: 10px; text-align: right; }
+.weekly-model-row > small { color: var(--muted); font-size: 9px; text-align: right; }
+.weekly-model-chart-foot { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+.weekly-model-empty { margin: 8px 0 0 !important; color: var(--muted) !important; font-size: 10px !important; }
 .model-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 8px; }
 .model-checks > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 7px; border: 1px solid var(--line); border-radius: 7px; background: #FFF; }
 .model-checks b { color: var(--accent); font-size: 12px; }
