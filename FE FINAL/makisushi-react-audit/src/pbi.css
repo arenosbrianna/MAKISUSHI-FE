@@ -328,6 +328,8 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 .bulletbar .bullet { margin-top: 4px; }
 
 /* Today: what needs attention */
+.canvas .needs-attention-head { align-items: flex-start; }
+.needs-attention-counts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
 .attn { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .attn li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .attn li:last-child { border-bottom: 0; }

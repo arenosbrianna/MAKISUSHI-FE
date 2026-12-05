@@ -226,6 +226,9 @@ export function TodayPage({ F }) {
   const best = [...byName.entries()].sort((x, y) => y[1].q - x[1].q).slice(0, 8);
   const ins = insights(F, S), tk = tiles(F), wkBudget = wk(M.budget.Base), avgName = "average of the last 4 " + unit + "s";
   const visibleItems = items.slice(0, 4), moreItems = items.slice(4);
+  const attentionCounts = [["bad", "act now"], ["warn", "watch"], ["tip", "tips"]]
+    .map(([lvl, label]) => ({ lvl, label, count: items.filter((x) => x.lvl === lvl).length }))
+    .filter((x) => x.count > 0);
   const renderAttentionItem = (x, k) => (
     <li key={k}>
       <Chip cls={x.lvl === "tip" ? "good" : x.lvl}>{x.lvl === "bad" ? "Act now" : x.lvl === "tip" ? "Tip" : "Watch"}</Chip>
@@ -240,7 +243,14 @@ export function TodayPage({ F }) {
       </div>
       <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr)" }}>
         <div className="panel c4">
-          <div className="ph"><h2>Needs attention</h2><Chip cls={items.some((x) => x.lvl === "bad") ? "bad" : items.length ? "warn" : "good"}>{items.length ? [["bad", "act now"], ["warn", "watch"], ["tip", "tips"]].map(([l, w]) => [items.filter((x) => x.lvl === l).length, w]).filter((c) => c[0]).map((c) => c.join(" ")).join(" · ") : "All clear"}</Chip></div>
+          <div className="ph needs-attention-head">
+            <h2>Needs attention</h2>
+            <div className="needs-attention-counts">
+              {attentionCounts.length ? attentionCounts.map(({ lvl, label, count }) => (
+                <Chip key={lvl} cls={lvl === "tip" ? "good" : lvl}>{count} {label}</Chip>
+              )) : <Chip cls="good">All clear</Chip>}
+            </div>
+          </div>
           {items.length ? (
             <>
               <ul className="attn">{visibleItems.map(renderAttentionItem)}</ul>
