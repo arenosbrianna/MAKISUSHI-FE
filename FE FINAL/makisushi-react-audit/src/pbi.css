@@ -825,6 +825,8 @@ tr.click:hover td { background: #F8FAFC; }
 .forecast-simple > .forecast-fit-panel .insights,
 .forecast-simple > .forecast-fit-panel > .hbars { flex: none; min-height: 0; max-height: none; overflow: visible !important; }
 .forecast-hidden-detail > summary { cursor: pointer; color: var(--accent); font-size: 13px; font-weight: 650; }
+.forecast-year { grid-template-rows: auto !important; grid-auto-rows: auto !important; align-content: start; }
+.forecast-year > .forecast-hidden-detail { align-self: start; min-height: 0; }
 .forecast-hidden-detail .tablewrap { flex: none; max-height: none; overflow: visible !important; }
 .forecast-hidden-detail > .info { margin: 8px 0; }
 @media (min-width: 1001px) {
