@@ -117,7 +117,7 @@ export function UsePage({ F, tab }) {
               {okM.length > 1 ? <DivCols items={monthItems} label="Busy and quiet months" up="Busier than the average month" down="Quieter than the average month" /> : <div className="empty">Choose a longer period (at least two months) to compare months.</div>}
             </div>
             <div className="panel c4">
-              <div className="ph"><h2>Staff & other kitchen use by ingredient</h2><Info t={`Recorded use not matched to dishes sold, including staff meals. Percentages are each ingredient's share of its total use. ${amountBasis}`} /></div>
+              <div className="ph"><h2>Staff meals & other use by ingredient</h2><Info t={`Bars show ingredient use recorded for staff meals or other kitchen use outside dishes sold. The note under each bar is that amount as a share of the ingredient's total use. ${amountBasis}`} /></div>
               {staffTop.length ? <HBars fill items={staffTop} fmt={(q) => f(q)} axis={(q) => (single ? num(q) : kpeso(q))} click label="Staff and other kitchen use by ingredient" labelWidth={140} color="#F59E0B"
                 notes={staffRows.slice(0, 8).map((r) => pct(r.share, 0) + " of its use")} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No use outside the menu recorded in this period.</div>}
             </div>

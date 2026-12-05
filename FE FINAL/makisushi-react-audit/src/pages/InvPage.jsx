@@ -73,8 +73,8 @@ function InvKpis({ F }) {
           info="Run-out events covered by a same-day market purchase, so the dish could still be served. The amount shown is what was paid." />
         <Kpi act={{ page: "inv", tab: "outs", patch: { soView: "lost" }, hint: "Lost sales" }} label="Lost-sale events" value={num(sp.lost)} delta={<><span className="t-flat">{peso(sp.lostV)} margin lost</span>{deltaEl(sp.lost, spP ? spP.lost : null, num, true)}</>}
           info="Run-out events that were not covered, so dishes were not sold. The amount shown is the estimated margin lost, not the sales value." />
-        <Kpi label="Cost of running out" value={peso(cost)} delta={deltaEl(cost, costP, (v) => peso(v), true)}
-          info="Estimated cost combines emergency-purchase spending and the margin lost on sales that could not be made." />
+        <Kpi label="Run-out impact" value={peso(cost)} delta={<><span className="t-flat">{peso(sp.emV)} emergency buys + {peso(sp.lostV)} estimated lost margin · </span>{deltaEl(cost, costP, (v) => peso(v), true)}</>}
+          info="Combined impact for the selected period: what was spent on emergency purchases plus estimated profit lost when a dish could not be sold. Lost margin is not lost sales revenue." />
       </Kpis>
     );
   }
@@ -87,8 +87,8 @@ function InvKpis({ F }) {
         info="Estimated days current stock would last if use continued at the average rate of the last four weeks." />
       <Kpi label="Stock used monthly" value={tn.toFixed(1) + " times a month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1), false)}
         info="How many times the average stock value is used in a month. Higher means less money is sitting in stock." />
-      <Kpi label="Cost of running out" value={peso(cost)} delta={<>{`${num(so)} run-out events · `}{deltaEl(cost, costP, (v) => peso(v), true)}</>}
-        info="Estimated cost combines emergency-purchase spending and the margin lost on sales that could not be made whenever an ingredient ran out." />
+      <Kpi label="Run-out impact" value={peso(cost)} delta={<><span className="t-flat">{peso(sp.emV)} emergency buys + {peso(sp.lostV)} estimated lost margin · </span>{`${num(so)} run-out events · `}{deltaEl(cost, costP, (v) => peso(v), true)}</>}
+        info="Combined impact for the selected period: what was spent on emergency purchases plus estimated profit lost when a dish could not be sold. Lost margin is not lost sales revenue." />
     </Kpis>
   );
 }
