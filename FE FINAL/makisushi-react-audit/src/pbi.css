@@ -339,8 +339,7 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 .attn li .linkbtn { margin: 0; }
 
 /* Purchasing: the plan's weeks under the running-out chart */
-.canvas.service-level-grid > .service-level-settings { overflow: visible; }
-.canvas.service-level-grid > .service-level-settings > .tablewrap.fitc { flex: none; overflow: visible !important; max-height: none !important; }
+.canvas.service-level-grid > .service-level-settings > .tablewrap.fitc { flex: 1 1 0; min-height: 0; overflow-y: auto !important; overflow-x: auto; max-height: 100% !important; }
 .weektable { margin-top: 16px; }
 .weektable .sub { margin-bottom: 6px; }
 .week-plan-wrap { width: 100%; min-width: 0; overflow: hidden; }
@@ -711,7 +710,7 @@ tr.click:hover td { background: #F8FAFC; }
 .pbi-nav .nav-caret { margin-left: auto; flex: none; width: 6px; height: 6px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); opacity: .7; transition: transform .15s; }
 .pbi-nav .nav-entry.open .nav-caret { transform: rotate(225deg); }
 .pbi-nav .nav-sub { display: none; flex-direction: column; gap: 1px; padding: 2px 0 6px 31px; }
-.pbi-nav .nav-entry.open .nav-sub { display: flex; }
+.pbi-nav .nav-entry.open .nav-sub, .pbi-nav .nav-entry:hover .nav-sub { display: flex; }
 .pbi-nav button.nav-subitem { padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: #C7D2EE; font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
 .pbi-nav button.nav-subitem:hover { background: rgba(255, 255, 255, .09); color: #FFFFFF; }
 .pbi-nav button.nav-subitem[aria-current="true"] { background: rgba(255, 255, 255, .16); color: #FFFFFF; }
@@ -725,6 +724,7 @@ tr.click:hover td { background: #F8FAFC; }
 .pagehead .subname { font-size: 13px; font-weight: 600; color: var(--muted); padding: 2px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E5E7EB; }
 @media (max-width: 1180px) {
   .pbi-nav .nav-entry { position: relative; }
+  .pbi-nav .nav-top { overflow: visible; }
   .pbi-nav button.nav-item { position: relative; }
   .pbi-nav button.nav-item .nav-caret { position: absolute; right: 3px; bottom: 4px; width: 5px; height: 5px; }
   .pbi-nav .nav-sub { position: absolute; left: calc(100% - 2px); top: 0; z-index: 60; padding: 6px; min-width: 190px; background: #14275F; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .3); }
