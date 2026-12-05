@@ -7,6 +7,7 @@ import { cleanName } from "../lib/upload.js";
 import { ComboChart, HBars, Donut, StackCols, GroupCols, DivBars } from "../components/Charts.jsx";
 import { Kpi, Kpis, deltaEl, Info, AggSeg } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
+import { UploadSalesPanel } from "./UploadPanels.jsx";
 import { UsePage } from "./UsePage.jsx";
 
 // dish totals in the window: quantity and net sales (one menu category and one channel when chosen; -1 is all)
@@ -24,7 +25,7 @@ function itemTotals(a, b, ci, chi = -1) {
 }
 
 export function SalesPage({ F }) {
-  const { S, set, goto } = useApp();
+  const { S, set, up, goto } = useApp();
   const tab = tabOf("sales", S);
   if (tab === "time" || tab === "what") {
     if (!F.length) return <div className="panel empty">No ingredients match these filters. Press Clear filters.</div>;

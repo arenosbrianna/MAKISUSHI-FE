@@ -65,14 +65,14 @@ function FollowedOutcomes({ records }) {
   const count = sum(weeks.map((w) => w.ingredients));
   return <section className="panel" style={{ flex: "none", marginBottom: 12 }}>
     <div className="ph" style={{ flexWrap: "wrap", gap: 8 }}>
-      <h2 style={{ flex: "1 1 280px" }}>Previous week vs recommendation week</h2>
+      <h2 style={{ flex: "1 1 280px" }}>Recorded outcomes after using the recommendations</h2>
       {weeks.length > 0 && <div className="seg" aria-label="Outcome measure" role="group">
         <button aria-pressed={!isWaste} onClick={() => setMetric("days")}>Run-out days</button>
         <button aria-pressed={isWaste} onClick={() => setMetric("cost")}>Waste cost</button>
       </div>}
     </div>
     {weeks.length ? <>
-      <p className="note">{chartLabel} for the same ingredients in the plan week and the previous week. This comparison does not show that the recommendation caused a change. {count === 1 ? "One ingredient has complete records for both weeks."
+      <p className="note">{chartLabel} for the same ingredients in the plan week and the previous week. {count === 1 ? "One ingredient has complete records for both weeks."
         : `Includes ${count} matched ingredient comparisons across ${weeks.length} plan ${weeks.length === 1 ? "week" : "weeks"}.`}</p>
       <ComboChart x={weeks.map((week) => fd(week.start, true))} bars={bars} h={190} yfmt={axis} />
       <Legend items={bars.map((bar) => [bar.name + " · " + fmt(sum(bar.vals)), bar.color])} />
@@ -212,9 +212,9 @@ export function TrackPage() {
             info="How many recommended orders have a saved answer and actual quantity." />
           <Kpi label="Ordered as recommended" value={savedLines.length ? pct(nFollowed / savedLines.length, 0) : "–"} delta={<span className="t-flat">{nFollowed} of {savedLines.length} recorded</span>}
             info="Share of saved orders marked Yes because the recommended amount was ordered. Enter the actual amount separately in the table." />
-          <Kpi label="Recorded order value" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
-            info="Quantity recorded as ordered, valued at standard ingredient cost and compared with the recommendation. This is not the supplier invoice amount." />
-          <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Average run-out days" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
+          <Kpi label="Actual spend vs plan" value={savedLines.length ? peso(actualV) : "–"} delta={<span className="t-flat">{savedLines.length ? `planned ${peso(plannedV)}` : "no records yet"}</span>}
+            info="What was really ordered (at standard cost) against the plan, for the recorded orders." />
+          <Kpi act={{ page: "inv", tab: "outs", hint: "Run-out events" }} label="Run-out days per recommendation" value={dF === null && dN === null ? "–" : dF === null ? "–" : dF.toFixed(1)}
             delta={<span className="t-flat">{dN === null ? "followed orders" : `followed · ${dN.toFixed(1)} when not followed`}</span>}
             info="Average number of calendar days an ingredient was out of stock for each saved recommendation. This counts days, not run-out events; filled in after the week ends." />
         </Kpis>

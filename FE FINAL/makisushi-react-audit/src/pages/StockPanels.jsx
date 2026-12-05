@@ -51,9 +51,9 @@ export function TrimPanel({ F, cls = "c5" }) {
   const top = ex.filter((e) => e.val > 0).sort((a, b) => b.val - a.val).slice(0, 3);
   return (
     <section className={"panel " + cls} id="p-trim">
-      <div className="ph"><h2>Stock that may go unused</h2><Info t="Estimated standard-cost value of current stock above forecast use before expiry, looking ahead up to 14 days. This is inventory value, not money that can be recovered." /></div>
-      <div className="stock-extra-total"><strong>{peso(exVal)}</strong> <span>· {pct(frac, 0)} of current stock value may go unused</span></div>
-      {top.length > 0 && <ul className="stock-extra-list" aria-label="Ingredients with the most stock that may go unused">
+      <div className="ph"><h2>Estimated extra stock</h2><Info t="The value of stock on hand above forecast use over the ingredient's shelf life, looking ahead up to 14 days." /></div>
+      <div className="stock-extra-total"><strong>{peso(exVal)}</strong> <span>· {pct(frac, 0)} of stock value may go unused</span></div>
+      {top.length > 0 && <ul className="stock-extra-list" aria-label="Ingredients with the most extra stock">
         {top.map(({ i, val }) => (
           <li key={i.id}><button className="stock-detail-link" type="button" onClick={() => set({ ing: i.id, sel: i.id })}>{i.name}</button><strong>{peso(val)}</strong></li>
         ))}

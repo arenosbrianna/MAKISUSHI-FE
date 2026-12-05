@@ -13,8 +13,8 @@ export function UsePage({ F, tab }) {
   const unit = single ? F[0].uom : "";
   const f = (v) => (single ? qty(v, unit) : peso(v));
   const amountBasis = single
-    ? `Recorded ingredient quantities for ${F[0].name} are shown in ${unit}.`
-    : "Recorded quantities for multiple ingredients are valued in pesos at standard ingredient cost so different units can be combined; this is not purchase spending.";
+    ? `Amounts for ${F[0].name} are shown in ${unit}.`
+    : "Amounts for multiple ingredients are valued in pesos at standard ingredient cost so different units can be combined; this is not purchase spending.";
   const amount = (a, b) => (single ? sum(Array.from({ length: b - a + 1 }, (_, k) => series(F[0].id).use[a + k])) : consumedValue(ids, a, b));
   const val = (id, i) => series(id).use[i] * (single ? 1 : BYID[id].cost);
   const step = daily ? 1 : 7;
@@ -83,7 +83,7 @@ export function UsePage({ F, tab }) {
             info={`Total recorded ingredient use in the selected period, including dishes sold and other kitchen use. ${amountBasis}`} />
           <Kpi label="Last 7 days" value={f(last7)} delta={deltaEl(last7, prev7, (q) => f(q), false)}
             info={`Total recorded ingredient use in the latest seven data days. ${amountBasis}`} />
-          <Kpi label="Staff meals and other kitchen use" value={f(staff)} icon="user" delta={<>{pct(staffShare, 1)} of use{staffP !== null ? " · " : ""}{staffP !== null ? deltaEl(staff, staffP, (q) => f(q), true) : null}</>}
+          <Kpi label="Staff & other kitchen use" value={f(staff)} icon="user" delta={<>{pct(staffShare, 1)} of use{staffP !== null ? " · " : ""}{staffP !== null ? deltaEl(staff, staffP, (q) => f(q), true) : null}</>}
             info={`Recorded ingredient use not matched to dishes sold, including staff meals and other use outside the menu. It is included in kitchen needs; the percentage is its share of total ingredient use. ${amountBasis}`} />
           <Kpi label="Busiest day" value={WD[wdAvg.indexOf(wdMax)]} icon="calendar" delta={<span className="t-flat">{f(wdMax)} a day against {f(wdMin)} on {WD[wdAvg.indexOf(wdMin)]}</span>}
             info={`Average daily ingredient use on the busiest weekday compared with the quietest weekday in the selected period. These are averages, not totals. ${amountBasis}`} />
@@ -103,7 +103,7 @@ export function UsePage({ F, tab }) {
             </div>
             <div className="panel c4">
               <div className="ph"><h2>Dishes sold and other kitchen use</h2><Info t={`Separates recorded use for dishes sold from staff meals and other use outside the menu. Both count toward kitchen needs. ${amountBasis}`} /></div>
-              <Donut items={[["Dishes sold", Math.max(0, used - staff)], ["Staff meals and other kitchen use", staff]]} colors={["var(--accent)", "#F59E0B"]} size="auto" center={f(used)} sub="used" label="Dishes sold and staff or other kitchen use" />
+              <Donut items={[["Dishes sold", Math.max(0, used - staff)], ["Staff & other use", staff]]} colors={["var(--accent)", "#F59E0B"]} size="auto" center={f(used)} sub="used" label="Dishes sold and staff or other kitchen use" />
             </div>
             <div className="panel c4">
               <div className="ph"><h2>Busiest days of the week</h2><Info t={`Bars show average ingredient use per weekday in the selected period. ${amountBasis}`} /></div>
@@ -117,8 +117,8 @@ export function UsePage({ F, tab }) {
               {okM.length > 1 ? <DivCols items={monthItems} label="Busy and quiet months" up="Busier than the average month" down="Quieter than the average month" /> : <div className="empty">Choose a longer period (at least two months) to compare months.</div>}
             </div>
             <div className="panel c4">
-              <div className="ph"><h2>Staff meals and other kitchen use by ingredient</h2><Info t={`Bars show ingredient use recorded for staff meals or other kitchen use outside dishes sold. The note under each bar is that amount as a share of the ingredient's total use. ${amountBasis}`} /></div>
-              {staffTop.length ? <HBars fill items={staffTop} fmt={(q) => f(q)} axis={(q) => (single ? num(q) : kpeso(q))} click label="Staff meals and other kitchen use by ingredient" labelWidth={140} color="#F59E0B"
+              <div className="ph"><h2>Staff meals & other use by ingredient</h2><Info t={`Bars show ingredient use recorded for staff meals or other kitchen use outside dishes sold. The note under each bar is that amount as a share of the ingredient's total use. ${amountBasis}`} /></div>
+              {staffTop.length ? <HBars fill items={staffTop} fmt={(q) => f(q)} axis={(q) => (single ? num(q) : kpeso(q))} click label="Staff and other kitchen use by ingredient" labelWidth={140} color="#F59E0B"
                 notes={staffRows.slice(0, 8).map((r) => pct(r.share, 0) + " of its use")} onRow={(id) => set({ ing: +id, sel: +id })} /> : <div className="empty">No use outside the menu recorded in this period.</div>}
             </div>
           </>

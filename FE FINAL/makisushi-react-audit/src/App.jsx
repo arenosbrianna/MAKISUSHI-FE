@@ -128,7 +128,7 @@ export default function App() {
     if (rows) downloadCsv("makisushi_" + name + ".csv", rows, toast);
   };
 
-  const ctx = useMemo(() => ({ S, set, exp, msgs, goto, toast }), [S, set, goto, toast]);
+  const ctx = useMemo(() => ({ S, set, exp, msgs, goto, toast, up, openUpload: () => {}, removeUpload: () => {} }), [S, set, goto, toast, up]);
 
   if (!signedIn) {
     return <LoginPage onSignIn={() => { rememberSignIn(); setSignedIn(true); }} />;
@@ -152,8 +152,6 @@ export default function App() {
   // how old the data is: the pill turns amber after 2 days
   const ageDays = Math.floor((Date.now() - (D0 + LAST * 864e5)) / 864e5);
   const stale = ageDays > 2;
-  const missingStockCount = D.quality?.missingLatestInventory?.length || 0;
-  const missingForecastCount = D.quality?.forecastMissingCells || 0;
   const dataPill = `Data as of ${fdAsOf(LAST)}`;
   const UPLOAD_FORM = "https://proficient-mouse.pikapod.net/form/makisushi-upload-7h3k9q";
   const h = HEADS[S.page];
@@ -164,10 +162,10 @@ export default function App() {
   else if (S.page === "models") body = <ModelsPage />;
   else if (S.page === "track") body = <TrackPage />;
   else if (!F.length) body = <div className="panel empty">No ingredients match these filters. Press Reset.</div>;
-  else if (S.page === "today") body = <TodayPage F={F} stale={stale} />;
-  else if (S.page === "buy") body = <BuyPage F={F} stale={stale} />;
+  else if (S.page === "today") body = <TodayPage F={F} />;
+  else if (S.page === "buy") body = <BuyPage F={F} />;
   else if (S.page === "pred") body = <PredPage F={F} />;
-  else if (S.page === "inv") body = <InvPage F={F} stale={stale} />;
+  else if (S.page === "inv") body = <InvPage F={F} />;
   else body = <WastePage F={F} />;
 
   return (
@@ -226,8 +224,6 @@ export default function App() {
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
-            {stale && <div className="freshness-alert" role="alert"><b>Plans and action lists are out of date.</b> They use data through {fdAsOf(LAST)}. Upload newer kitchen data before placing orders or preparing stock.</div>}
-            {(missingStockCount > 0 || missingForecastCount > 0) && <div className="freshness-alert" role="alert"><b>Some planning inputs are missing.</b> {missingStockCount > 0 ? `${missingStockCount} ingredients have no stock record for ${fdAsOf(LAST)}. ` : ""}{missingForecastCount > 0 ? `${missingForecastCount} ingredient-day forecast records are missing. ` : ""}Confirm stock counts and forecast coverage before acting on purchase or prep suggestions.</div>}
             {body}
           </main>
           </div>

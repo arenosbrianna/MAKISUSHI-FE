@@ -80,7 +80,7 @@ function InvKpis({ F }) {
         info="Peso value of the physical quantity currently on hand, using standard ingredient cost. It is not a quantity count." />
       <Kpi act={{ page: "inv", tab: "risk", hint: "Running out" }} label="Estimated days until stock runs out" value={daysTxt(doh) + " days"}
         info="Estimated days current stock would last if use continued at the average rate of the last four weeks." />
-      <Kpi label="Stock value used per month" value={tn.toFixed(1) + "× / month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1) + "×", false)}
+      <Kpi label="Monthly stock turnover" value={tn.toFixed(1) + "× / month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1) + "×", false)}
         info="Estimated ingredient use in a 30-day month divided by average stock value. With All ingredients selected, quantities are valued in pesos at standard ingredient cost and combined, so this is a value-based turnover rate, not a count of units or packs. Higher means stock value is being used up faster." />
       <Kpi label="Emergency purchase spend" value={peso(sp.emV)} delta={deltaEl(sp.emV, spP ? spP.emV : null, (v) => peso(v), true)}
         info="Amount paid for same-day emergency market purchases after ingredients ran out. This is actual purchase spending for the selected period." />
@@ -90,7 +90,7 @@ function InvKpis({ F }) {
   );
 }
 
-export function InvPage({ F, stale = false }) {
+export function InvPage({ F }) {
   const { S, set, exp } = useApp();
   const soView = S.soView || "all", setSoView = (v) => set({ soView: v });
   const ids = F.map((i) => i.id), set_ = new Set(ids), w = win(S), hasPrev = w.pb >= 0 && w.pa <= w.pb;
@@ -144,7 +144,6 @@ export function InvPage({ F, stale = false }) {
       <div className="pb-head">
         <InvKpis F={F} />
       </div>
-      {tab !== "outs" && <p className="note">Current stock and risk use the latest snapshot: {fd(LAST, true)}. The history period filter applies to past run-outs and stock-use KPIs.</p>}
       <div className="grid canvas" style={{ gridTemplateRows: tab === "risk" ? "minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)" }}>
         {tab === "status" && (
           <>
@@ -163,10 +162,10 @@ export function InvPage({ F, stale = false }) {
               </div>
               <div className="tablewrap">
                 <table>
-                  <thead><tr><th>Ingredient</th><th className="n" data-t="Physical quantity currently recorded in stock; see the unit in the ingredient row.">Quantity on hand</th><th className="n">Lasts about</th><th className="n" data-t="Reorder point: forecast use until delivery arrives, plus a buffer for uncertain demand. Reorder when stock falls below this amount.">Reorder when below</th><th className="n" data-t="Stock goal after ordering: forecast use until the delivery after next, plus a buffer. At least one pack above the reorder point.">Stock goal</th><th className="n" data-t="Days from placing an order until the supplier delivers.">Delivery time</th><th data-t="The stock batch that expires first, and how much of it is left.">Expires first</th><th>Status</th><th>{stale ? "Saved plan · verify" : "This week's plan"}</th></tr></thead>
+                  <thead><tr><th>Ingredient</th><th className="n" data-t="Physical quantity currently recorded in stock; see the unit in the ingredient row.">Quantity on hand</th><th className="n">Lasts about</th><th className="n" data-t="Reorder point: forecast use until delivery arrives, plus a buffer for uncertain demand. Reorder when stock falls below this amount.">Reorder when below</th><th className="n" data-t="Stock goal after ordering: forecast use until the delivery after next, plus a buffer. At least one pack above the reorder point.">Stock goal</th><th className="n" data-t="Days from placing an order until the supplier delivers.">Delivery time</th><th data-t="The stock batch that expires first, and how much of it is left.">Expires first</th><th>Status</th><th>This week's plan</th></tr></thead>
                   <tbody>
                     {shown.length ? shown.map(({ i, st }) => (
-                      <tr key={i.id} className="click" tabIndex={0} aria-label={`View ${i.name} stock forecast`} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set({ sel: i.id, itab: "risk" }); } }} onClick={() => set({ sel: i.id, itab: "risk" })}>
+                      <tr key={i.id} className="click" onClick={() => set({ sel: i.id, itab: "risk" })}>
                         <td><b>{i.name}</b><small>{i.store}</small></td>
                         <td className="n">{qty(st.close, i.uom)}</td>
                         <td className="n">{st.d >= 99 ? "–" : daysWord(st.d)}</td>
@@ -175,15 +174,15 @@ export function InvPage({ F, stale = false }) {
                         <td className="n">{i.lead === 0 ? "Same day" : i.lead + (i.lead === 1 ? " day" : " days")}</td>
                         <td>{(() => { const b = batchesOf(i.id)[0]; return b ? <><b>{fd(b[4])}</b><small>{qty(b[2], i.uom)} · {daysWord(b[4] - LAST)} left</small></> : <span className="t-flat">no stock</span>; })()}</td>
                         <td>
-                          <Chip cls={st.r === "good" && !st.over ? "good" : st.r === "good" ? "stock-extra" : st.r}>{st.r === "good" && !st.over ? "Covered" : st.r === "warn" ? "May run short" : st.r === "bad" ? "Out now" : "May be left unused"}</Chip>
+                          <Chip cls={st.r === "good" && !st.over ? "good" : st.r === "good" ? "warn" : st.r}>{st.r === "good" && !st.over ? "Stock covers forecast" : st.r === "warn" ? "May run short before delivery" : st.r === "bad" ? "Out now" : "May be left unused"}</Chip>
                         </td>
-                        <td>{stale ? "Refresh data before acting" : planAction(i)}</td>
+                        <td>{planAction(i)}</td>
                       </tr>
                     )) : <tr><td colSpan={9} className="empty">{tableRows.length ? "Nothing needs attention. Every ingredient has enough stock and none is overstocked." : "No ingredients match these filters."}</td></tr>}
                   </tbody>
                 </table>
               </div>
-              <NoteTip t="May be left unused: at least 40% and ₱300 of current stock is not expected to be used before expiry in the forecast window. The excess-stock chart may also show smaller estimated amounts." />
+              <NoteTip t="Levels come from the forecast and the plan. Extra stock: 40% or more (₱300+) unused before it spoils." />
             </div>
           </>
         )}

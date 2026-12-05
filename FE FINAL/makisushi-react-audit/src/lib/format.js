@@ -14,4 +14,4 @@ export const packQty = (q, uom) => qty(uom === "g" ? (q >= 100 ? Math.round(q / 
 // a number of days with the right word: "<1 day", "1 day", "5 days"
 export const daysWord = (d) => { const t = daysTxt(d); return t + (t === "1" || t.startsWith("<") ? " day" : " days"); };
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
-export const csvCell = (v) => { let s = String(v == null ? "" : v); if (typeof v === "string" && /^[\t\r ]*[=+@-]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+export const csvCell =(v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };

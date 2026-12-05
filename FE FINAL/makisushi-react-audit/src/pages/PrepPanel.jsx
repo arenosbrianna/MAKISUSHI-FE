@@ -95,14 +95,14 @@ export function PrepKpis({ F }) {
   const rows = prepRows(F);
   const buys = rows.filter((r) => r.short || r.fresh);
   const staffV = sum(rows.map((r) => r.staff * r.i.cost)), totV = sum(rows.map((r) => r.total * r.i.cost));
-  const pushes = [...new Map(rows.filter((r) => r.promo && !r.noDish && r.push).map((r) => [r.push.d.id, r.push.d])).values()];
+  const pushes = rows.filter((r) => r.promo && !r.noDish);
   return (
     <Kpis>
       <Kpi act={{ page: "buy", tab: "plan", patch: { week: 1 }, hint: "This week" }} label="To buy today" value={String(buys.length)} icon="cart" delta={<span>{peso(sum(buys.map((r) => r.buyCost)))} estimated cost in whole packs</span>}
         info="Count of ingredients that need an order or fresh purchase today. The peso amount is the estimated cost of the recommended pack quantities, using recorded ingredient unit costs." />
-      <Kpi label="Staff meals and other kitchen use" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>}
+      <Kpi label="Staff & other kitchen use" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>}
         info="Share of tomorrow's total ingredient need attributed to staff meals and other use outside dishes sold. The peso amount values the needed ingredient quantities at standard cost; it is not money paid for meals." />
-      <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>could expire if use stays near forecast</span>}
+      <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>stock that would expire unused</span>}
         info="Number of dishes suggested for promotion because some ingredient stock may expire before the kitchen uses it." />
     </Kpis>
   );
