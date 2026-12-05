@@ -164,20 +164,21 @@ function OrdersThisWeek({ F }) {
 
 // Key insights: one short line each, with an icon for good (check), watch (warning sign) or act now (exclamation mark)
 const INS_ICON = { good: ["✓", "good"], warn: ["⚠", "watch"], bad: ["!", "act now"], flat: ["i", "note"] };
-function insights(F) {
+function insights(F, S) {
   const ids = F.map((i) => i.id), set_ = new Set(ids), out = [];
   const short = (n) => n.replace(/ \(.*\)/, "");
   const net = (a, b) => sum(D.sales.filter((r) => r[0] >= a && r[0] <= b).map((r) => r[3]));
-  const s28 = net(LAST - 27, LAST), p28 = net(LAST - 55, LAST - 28);
-  if (p28 > 0) { const g = s28 / p28 - 1; out.push({ tone: g >= 0 ? "good" : "bad", text: "Sales " + (g >= 0 ? "up " : "down ") + Math.abs(g * 100).toFixed(1) + "% on the 4 weeks before" }); }
+  const w = win(S), hasPrev = w.pa >= 0 && w.pa <= w.pb;
+  const sales = net(w.a, w.b), priorSales = hasPrev ? net(w.pa, w.pb) : 0;
+  if (priorSales > 0) { const g = sales / priorSales - 1; out.push({ tone: g >= 0 ? "good" : "bad", text: "Sales " + (g >= 0 ? "up " : "down ") + Math.abs(g * 100).toFixed(1) + "% on the prior period" }); }
   const risk = F.map((i) => ({ i, k: runOutDay(i.id, true) })).filter((o) => o.k >= 0).sort((x, y) => x.k - y.k);
   out.push(risk.length ? { tone: "bad", text: "Top up " + risk.slice(0, 3).map((o) => short(o.i.name)).join(", ") + (risk.length > 3 ? " +" + (risk.length - 3) : "") } : { tone: "good", text: "No ingredient should run out" });
-  const sp28 = stockoutSplit(set_, LAST - 27, LAST);
-  if (sp28.all > 0) out.push({ tone: sp28.lost > 0 ? "bad" : "warn", text: sp28.all + " run-out events in 4 weeks: " + sp28.em + " emergency buys, " + sp28.lost + " lost-sale events" });
-  const w28 = wasteIn(set_, LAST - 27, LAST), byI = {};
-  w28.forEach((x) => { byI[x[1]] = (byI[x[1]] || 0) + x[2]; });
-  const top = Object.entries(byI).sort((x, y) => y[1] - x[1])[0], pu = purchaseValue(ids, LAST - 27, LAST);
-  if (top)   out.push({ tone: "warn", text: "Waste cost " + pct(pu ? sum(w28.map((x) => x[2])) / pu : 0, 1) + " of ingredient value received in 4 weeks, most from " + short(BYID[top[0]].name) });
+  const sp = stockoutSplit(set_, w.a, w.b);
+  if (sp.all > 0) out.push({ tone: sp.lost > 0 ? "bad" : "warn", text: sp.all + " run-out events in the selected period: " + sp.em + " emergency buys, " + sp.lost + " lost-sale events" });
+  const waste = wasteIn(set_, w.a, w.b), byI = {};
+  waste.forEach((x) => { byI[x[1]] = (byI[x[1]] || 0) + x[2]; });
+  const top = Object.entries(byI).sort((x, y) => y[1] - x[1])[0], pu = purchaseValue(ids, w.a, w.b);
+  if (top)   out.push({ tone: "warn", text: "Waste value " + pct(pu ? sum(waste.map((x) => x[2])) / pu : 0, 1) + " of ingredient value received in the selected period, most from " + short(BYID[top[0]].name) });
   const bc = D.opt.budget_check;
   if (bc) out.push({ tone: bc.month_total_php > bc.monthly_budget_php ? "bad" : "good", text: (bc.month_total_php > bc.monthly_budget_php ? "Estimated month total is over budget" : "Estimated month total is within budget") + " (" + pct(bc.month_total_php / bc.monthly_budget_php, 0) + ")" });
   return out;
@@ -223,7 +224,7 @@ export function TodayPage({ F }) {
   u1.forEach((q, id) => { if (!IT[id] || IT[id][1] < 0) return; const nm = cleanName(IT[id][0]), o = byName.get(nm) || { q: 0, p: 0 }; o.q += q; byName.set(nm, o); });
   u0.forEach((q, id) => { if (!IT[id]) return; const o = byName.get(cleanName(IT[id][0])); if (o) o.p += q; });
   const best = [...byName.entries()].sort((x, y) => y[1].q - x[1].q).slice(0, 8);
-  const ins = insights(F), tk = tiles(F), wkBudget = wk(M.budget.Base), avgName = "average of the last 4 " + unit + "s";
+  const ins = insights(F, S), tk = tiles(F), wkBudget = wk(M.budget.Base), avgName = "average of the last 4 " + unit + "s";
   const visibleItems = items.slice(0, 4), moreItems = items.slice(4);
   const renderAttentionItem = (x, k) => (
     <li key={k}>
@@ -248,7 +249,7 @@ export function TodayPage({ F }) {
           ) : <div className="empty">Nothing needs attention today.</div>}
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>Key insights</h2><span className="note-inline">Recent 4 weeks and current plan · sales/waste through {fdAsOf(LAST)}</span></div>
+          <div className="ph"><h2>Key insights</h2><span className="note-inline">Period insights: {fdAsOf(w.a)}–{fdAsOf(w.b)} · run-out outlook and budget use the current plan</span></div>
           <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
         </div>
         <OrdersThisWeek F={F} />
