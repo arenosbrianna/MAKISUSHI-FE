@@ -12,8 +12,8 @@ export const PAGES = [
   ["waste", "Waste", "What to watch"],
   ["inv", "Stock risk", "What to watch"],
   ["pred", "Forecast", "What to watch"],
-  ["weather", "Weather & Calendar", "What to watch"],
   ["sales", "Sales & ingredient use", "What happened"],
+  ["weather", "Weather & Calendar", "Reports"],
   ["reports", "Reports", "Reports"],
   ["models", "Data models", "Admin"],
 ];
