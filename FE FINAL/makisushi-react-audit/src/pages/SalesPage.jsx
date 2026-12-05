@@ -232,10 +232,8 @@ export function SalesPage({ F }) {
             </div>
             <div className="panel c5">
               <div className="ph"><h2>Least sold dishes</h2><Info t="Dishes on the menu that sell nearly every month, with the fewest units in the period." /></div>
-              {leastSold.length ? <div className="tablewrap"><table>
-                <thead><tr><th>Dish</th><th className="n">Units sold</th></tr></thead>
-                <tbody>{leastSold.map((x) => <tr key={x.name}><td><b>{x.name}</b></td><td className="n">{num(x.q)}</td></tr>)}</tbody>
-              </table></div> : <div className="empty">{chi >= 0 ? "The dishes sold on " + chanName(S.chan) + " nearly every month are all in the most sold list." : "No regular dishes."}</div>}
+              {leastSold.length ? <HBars fill items={leastSold.map((x) => [x.name, x.q])} fmt={num} axis={num} color="#F59E0B" label="Least sold dishes" labelWidth={155} />
+                : <div className="empty">{chi >= 0 ? "The dishes sold on " + chanName(S.chan) + " nearly every month are all in the most sold list." : "No regular dishes."}</div>}
             </div>
             <div className="panel c12">
               <div className="ph"><h2>Dishes moving most (units)</h2><Info t="Units sold minus the period before, for dishes that sold at least 10 units before." /></div>
