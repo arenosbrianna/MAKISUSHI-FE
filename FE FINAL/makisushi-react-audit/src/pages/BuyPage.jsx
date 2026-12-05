@@ -366,7 +366,7 @@ function ServiceLevelPanel({ set }) {
   const firstOver = rows.find((r) => r.bt.expiry > H.expiry);
   return (
     <>
-      <div className="panel c5">
+      <div className="panel c5 service-level-settings">
         <div className="ph"><h2>What each stock-buffer setting changes</h2><span className="note-inline">Past-year replay · {SL.period}</span>
           <Info t={"Each target is a planning setting for the stock buffer, not a promise of actual coverage. Results replay the past year (" + SL.period + ") against historical ordering; future results may differ. Click a row to load its 14-day plan."} /></div>
         <div className="tablewrap fitc">
@@ -386,7 +386,7 @@ function ServiceLevelPanel({ set }) {
           </table>
         </div>
       </div>
-      <div className="panel c7 whatif">
+      <div className="panel c5 whatif">
         <div className="ph"><h2>Stock-coverage planning target</h2><Info t="This percentage sets the stock buffer to aim for. It is a planning goal, not a promise that demand will be covered." /></div>
         <label className="wi-l"><b>{lbl}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
         <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}
@@ -429,7 +429,7 @@ export function BuyPage({ F }) {
       </div>
       {tab === "plan" && <OrdersPanel F={F} S={S} set={set} exp={exp} msgs={msgs} />}
       {tab === "prep" && <div className="grid canvas"><PrepTable F={F} /></div>}
-      {tab === "level" && <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1fr) minmax(0, 1fr)" }}><ServiceLevelPanel set={set} /></div>}
+      {tab === "level" && <div className="grid canvas service-level-grid" style={{ gridTemplateRows: "auto auto" }}><ServiceLevelPanel set={set} /></div>}
     </>
   );
 }

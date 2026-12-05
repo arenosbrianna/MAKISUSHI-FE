@@ -339,6 +339,7 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 .attn li .linkbtn { margin: 0; }
 
 /* Purchasing: the plan's weeks under the running-out chart */
+.canvas.service-level-grid > .service-level-settings { overflow: visible; }
 .weektable { margin-top: 16px; }
 .weektable .sub { margin-bottom: 6px; }
 .week-plan-wrap { width: 100%; min-width: 0; overflow: hidden; }
