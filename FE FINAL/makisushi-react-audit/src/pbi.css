@@ -75,6 +75,7 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 }
 .pbi-page .pagehead { flex: none; margin: 0 0 12px; }
 .pbi-page .pagehead h1 { font-size: 20px; }
+.pagehead .pagehead-action { margin: 0 0 0 auto; align-self: center; }
 .pbi-page .how { flex: none; margin-bottom: 10px; }
 
 /* Branded wait screen while the dashboard data is fetched */

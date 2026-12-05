@@ -3,7 +3,7 @@ import { N } from "./model.js";
 
 // The DSS sections: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
-export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", sales: "Sales & use", reports: "Reports", models: "Data models" };
+export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", weather: "Weather & Calendar", sales: "Sales & use", reports: "Reports", models: "Data models" };
 // ordered by the decision flow: act first, then what to watch, then what happened
 export const PAGES = [
   ["today", "Overview", "What to do"],
@@ -12,6 +12,7 @@ export const PAGES = [
   ["waste", "Waste", "What to watch"],
   ["inv", "Stock risk", "What to watch"],
   ["pred", "Forecast", "What to watch"],
+  ["weather", "Weather & Calendar", "What to watch"],
   ["sales", "Sales & ingredient use", "What happened"],
   ["reports", "Reports", "Reports"],
   ["models", "Data models", "Admin"],
@@ -19,7 +20,7 @@ export const PAGES = [
 // the sub-pages of a page, shown under it in the side navigation: [state key, default, [value, label] ...]
 export const SUBTABS = {
   buy: { key: "btab", def: "plan", list: [["plan", "Plan"], ["prep", "Daily prep"], ["level", "What-if"]] },
-  pred: { key: "ptab", def: "forecast", list: [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]] },
+  pred: { key: "ptab", def: "forecast", list: [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"]] },
   waste: { key: "wtab", def: "where", list: [["where", "Where it comes from"], ["when", "When it was wasted"]] },
   inv: { key: "itab", def: "status", list: [["status", "Status"], ["risk", "Running out"], ["outs", "Run-out events"]] },
   sales: { key: "stab", def: "overview", list: [["overview", "Sales"], ["products", "Top dishes"], ["time", "Ingredient use"], ["what", "Most used"]] },
@@ -55,6 +56,7 @@ export const HEADS = {
   buy: ["Purchasing plan", "What to do", "What to order, from whom, how much and when.", "Purchasing recommendations"],
   track: ["Recommendation tracking", "What to do", "Did we follow the plan, and what happened?", "Recommendation tracking and decision history"],
   pred: ["Forecast", "What to watch", "Estimated ingredient amounts needed for expected menu demand, based on past sales and recipes. Some ingredients include recorded staff/other kitchen use. This is ingredient use, not sales or purchase spending.", "Demand forecast"],
+  weather: ["Weather & Calendar", "What to watch", "Local weather, holidays, paydays, and past sales patterns to consider when planning.", "Weather and calendar context"],
   inv: ["Stock risk", "What to watch", "Which ingredients may run out, and which are overstocked.", "Run-out and overstock risk"],
   waste: ["Waste", "What to watch", "Where waste comes from (near-expiry alerts go to Telegram).", "Spoilage and expiry alerts"],
   sales: ["Sales & ingredient use", "What happened", "How busy the restaurant is and what the kitchen uses.", "Sales and ingredient-consumption monitoring"],

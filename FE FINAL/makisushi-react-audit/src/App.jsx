@@ -10,7 +10,7 @@ import { Controls, filtersFor } from "./components/Controls.jsx";
 import { SalesPage } from "./pages/SalesPage.jsx";
 import { WastePage } from "./pages/WastePage.jsx";
 import { InvPage } from "./pages/InvPage.jsx";
-import { PredPage } from "./pages/PredPage.jsx";
+import { PredPage, WeatherCalendarPage } from "./pages/PredPage.jsx";
 import { BuyPage } from "./pages/BuyPage.jsx";
 import { TrackPage } from "./pages/TrackPage.jsx";
 import { TodayPage } from "./pages/TodayPage.jsx";
@@ -180,6 +180,7 @@ export default function App() {
 
   let body;
   if (S.page === "sales") body = <SalesPage F={F} />;
+  else if (S.page === "weather") body = <WeatherCalendarPage S={S} set={set} />;
   else if (S.page === "reports") body = <ReportsPage F={F} />;
   else if (S.page === "models") body = <ModelsPage />;
   else if (S.page === "track") body = <TrackPage />;
@@ -244,6 +245,8 @@ export default function App() {
             <div className="pagehead">
               <h1>{h[0]}</h1>
               {SUBTABS[S.page] && <span className="subname">{(SUBTABS[S.page].list.find((t) => t[0] === tabOf(S.page, S)) || [])[1]}</span>}
+              {S.page === "pred" && <button type="button" className="linkbtn pagehead-action" onClick={() => goto("weather")}>Weather &amp; Calendar</button>}
+              {S.page === "weather" && <button type="button" className="linkbtn pagehead-action" onClick={() => goto("pred")}>Back to Forecast</button>}
             </div>
             <div className="print-title">Makisushi Japanese Restaurant · {h[0]} · {dataPill}</div>
             {(missingStockCount > 0 || missingForecastCount > 0) && <div className="freshness-alert" role="alert"><b>Some planning inputs are missing.</b> {missingStockCount > 0 ? `${missingStockCount} ingredients have no stock record for ${fdAsOf(LAST)}. ` : ""}{missingForecastCount > 0 ? `${missingForecastCount} ingredient-day forecast records are missing. ` : ""}Confirm stock counts and forecast coverage before acting on purchase or prep suggestions.</div>}

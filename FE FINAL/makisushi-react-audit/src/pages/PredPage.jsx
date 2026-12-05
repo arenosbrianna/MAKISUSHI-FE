@@ -14,7 +14,7 @@ import { useApp } from "../AppContext.js";
 import { MODEL_NAMES, LR_BAND } from "../lib/constants.js";
 
 const classOf = (id) => (D.upload.prof[id] && D.upload.prof[id].c) || "";
-const TABS = [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"], ["weather", "Weather and calendar"]];
+const TABS = [["forecast", "Next 2 weeks"], ["byIng", "By ingredient"], ["year", "Up to 1 year"]];
 const HORIZONS = [[1, "1 month"], [3, "3 months"], [6, "6 months"], [12, "1 year"]];
 const mlabel = (ym) => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
 // the "Not in the forecast" line of both What to expect panels, word for word the same: events the past use cannot show
@@ -36,7 +36,6 @@ export function PredPage({ F }) {
   const { S, set } = useApp();
   const tab = TABS.some((t) => t[0] === S.ptab) ? S.ptab : "forecast";
   const tabbar = <TabBar id="ptabs" list={TABS} value={tab} onChange={(v) => set({ ptab: v })} />;
-  if (tab === "weather") return <><div className="pb-head">{tabbar}</div><div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div></>;
   if (tab === "year") return <YearAhead F={F} S={S} set={set} tabbar={tabbar} />;
   if (tab === "byIng") return <ByIngredient F={F} tabbar={tabbar} />;
   return <NextTwoWeeks F={F} tabbar={tabbar} />;
@@ -410,6 +409,10 @@ function ImpactPanel({ from, to }) {
 }
 
 // Weather and calendar: live weather and season, the effect on sales, heat, paydays, holidays, and months that are hot or busy
+export function WeatherCalendarPage({ S, set }) {
+  return <div className="grid canvas" style={{ gridTemplateRows: "minmax(0, 1.3fr) minmax(0, 1fr)" }}><WeatherPanels S={S} set={set} /></div>;
+}
+
 function WeatherPanels({ S, set }) {
   const { wx, error, loading } = useWeather();
   const key = S.heat || "all";

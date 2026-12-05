@@ -20,7 +20,8 @@ export function filtersFor(S) {
       : { period: true, storage: true, supplier: true, ingredient: true };
     case "waste": return { period: true, storage: true, supplier: true, ingredient: true };
     case "inv": return { period: true, storage: true, supplier: true, ingredient: true };
-    case "pred": return tab === "weather" ? { weatherYear: true } : { storage: true, supplier: true, ingredient: true };
+    case "pred": return { storage: true, supplier: true, ingredient: true };
+    case "weather": return { weatherYear: true };
     case "buy":
       if (tab === "level") return none;
       return { storage: true, supplier: true };
