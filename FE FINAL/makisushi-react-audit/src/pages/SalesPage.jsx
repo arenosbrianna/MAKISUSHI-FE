@@ -4,7 +4,7 @@ import { D, MON, dateOf, D0, win, IS, IT, LAST, PAL, bucketsFor, partNote, bucke
 import { YCOL, tabOf, chanName, chanColor } from "../lib/constants.js";
 import { peso, kpeso, num, pct, sum } from "../lib/format.js";
 import { cleanName } from "../lib/upload.js";
-import { ComboChart, HBars, Donut, StackCols, GroupCols } from "../components/Charts.jsx";
+import { ComboChart, HBars, Donut, StackCols, GroupCols, DivBars } from "../components/Charts.jsx";
 import { Kpi, Kpis, deltaEl, Info, AggSeg } from "../components/ui.jsx";
 import { useApp } from "../AppContext.js";
 import { UploadSalesPanel } from "./UploadPanels.jsx";
@@ -74,7 +74,7 @@ export function SalesPage({ F }) {
     if (!regular.has(k)) regular.set(k, nm);
   });
   const topNames = new Set(mostSold.map((x) => x.name.toLowerCase()));
-  const leastSold = [...regular.entries()].filter(([k]) => !topNames.has(k)).map(([k, nm]) => { const d = named.get(k) || { q: 0, n: 0 }; return { name: nm, q: d.q, n: d.n }; }).sort((x, y) => x.q - y.q).slice(0, 8);
+  const leastSold = [...regular.entries()].filter(([k]) => !topNames.has(k)).map(([k, nm]) => ({ name: nm, q: (named.get(k) || { q: 0 }).q })).sort((x, y) => x.q - y.q).slice(0, 8);
   const prevQ = new Map();
   if (hasPrev) itemTotals(w.pa, w.pb, ci, chi).forEach((o, id) => { const k = cleanName(IT[id][0]).toLowerCase(); prevQ.set(k, (prevQ.get(k) || 0) + o.q); });
   const movers = hasPrev ? allD.map((d) => ({ name: d.name, q: d.q, p: prevQ.get(d.name.toLowerCase()) || 0 })).filter((d) => d.p >= 10 && d.q + d.p >= 20).map((d) => ({ ...d, g: d.q - d.p })).sort((x, y) => y.g - x.g) : [];
@@ -226,26 +226,20 @@ export function SalesPage({ F }) {
         )}
         {tab === "products" && (
           <>
-            <div className="panel c6">
-              <div className="ph"><h2>Most sold dishes</h2><Info t="The 10 dishes with the most units sold in the selected period. Net sales are after discounts." /></div>
-              {mostSold.length ? <div className="tablewrap"><table>
-                <thead><tr><th>Dish</th><th className="n">Units sold</th><th className="n">Net sales</th></tr></thead>
-                <tbody>{mostSold.map((x) => <tr key={x.name}><td><b>{x.name}</b></td><td className="n">{num(x.q)}</td><td className="n">{peso(x.n)}</td></tr>)}</tbody>
-              </table></div> : <div className="empty">No sales in this period.</div>}
+            <div className="panel c7">
+              <div className="ph"><h2>Most sold dishes</h2><Info t="The 10 dishes with the most units sold in the selected period. Bars rank units sold; each bar-end label shows units sold · net sales after discounts." /></div>
+              {mostSold.length ? <HBars fill items={mostSold.map((x) => [x.name, x.q])} notes={mostSold.map((x) => peso(x.n))} fmt={num} axis={num} label="Most sold dishes" labelWidth={190} /> : <div className="empty">No sales in this period.</div>}
             </div>
-            <div className="panel c6">
+            <div className="panel c5">
               <div className="ph"><h2>Least sold dishes</h2><Info t="Dishes on the menu that sell nearly every month, with the fewest units in the period." /></div>
               {leastSold.length ? <div className="tablewrap"><table>
-                <thead><tr><th>Dish</th><th className="n">Units sold</th><th className="n">Net sales</th></tr></thead>
-                <tbody>{leastSold.map((x) => <tr key={x.name}><td><b>{x.name}</b></td><td className="n">{num(x.q)}</td><td className="n">{peso(x.n)}</td></tr>)}</tbody>
+                <thead><tr><th>Dish</th><th className="n">Units sold</th></tr></thead>
+                <tbody>{leastSold.map((x) => <tr key={x.name}><td><b>{x.name}</b></td><td className="n">{num(x.q)}</td></tr>)}</tbody>
               </table></div> : <div className="empty">{chi >= 0 ? "The dishes sold on " + chanName(S.chan) + " nearly every month are all in the most sold list." : "No regular dishes."}</div>}
             </div>
             <div className="panel c12">
               <div className="ph"><h2>Dishes moving most (units)</h2><Info t="Units sold minus the period before, for dishes that sold at least 10 units before." /></div>
-              {moverItems.length ? <div className="tablewrap"><table>
-                <thead><tr><th>Dish</th><th>Direction</th><th className="n">Unit change</th></tr></thead>
-                <tbody>{moverItems.map(([name, change]) => <tr key={name}><td><b>{name}</b></td><td className={change > 0 ? "t-good" : "t-bad"}>{change > 0 ? "Selling more" : "Selling less"}</td><td className="n">{change > 0 ? "+" : "−"}{num(Math.abs(change))}</td></tr>)}</tbody>
-              </table></div> : <div className="empty">{hasPrev ? "No dish changed enough to show." : "No earlier period to compare."}</div>}
+              {moverItems.length ? <DivBars items={moverItems} label="Dishes moving most" up="Selling more" down="Selling less" labelWidth={170} floor={5} unitFmt={(v) => (v > 0 ? "+" : "") + Math.round(v)} /> : <div className="empty">{hasPrev ? "No dish changed enough to show." : "No earlier period to compare."}</div>}
             </div>
           </>
         )}
