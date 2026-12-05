@@ -85,8 +85,8 @@ function InvKpis({ F }) {
         info="Peso value of the physical quantity currently on hand, using standard ingredient cost. It is not a quantity count." />
       <Kpi act={{ page: "inv", tab: "risk", hint: "Running out" }} label="Days on hand" value={daysTxt(doh) + " days"}
         info="Estimated days current stock would last if use continued at the average rate of the last four weeks." />
-      <Kpi label="Stock used monthly" value={tn.toFixed(1) + " times a month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1), false)}
-        info="How many times the average stock value is used in a month. Higher means less money is sitting in stock." />
+      <Kpi label="Monthly stock turnover" value={tn.toFixed(1) + "× / month"} delta={deltaEl(tn, tnP, (v) => v.toFixed(1) + "×", false)}
+        info="Estimated ingredient use in a 30-day month divided by average stock value. With All ingredients selected, quantities are valued in pesos at standard ingredient cost and combined, so this is a value-based turnover rate, not a count of units or packs. Higher means stock value is being used up faster." />
       <Kpi label="Run-out impact" value={peso(cost)} delta={<><span className="t-flat">{peso(sp.emV)} emergency buys + {peso(sp.lostV)} estimated lost margin · </span>{`${num(so)} run-out events · `}{deltaEl(cost, costP, (v) => peso(v), true)}</>}
         info="Combined impact for the selected period: what was spent on emergency purchases plus estimated profit lost when a dish could not be sold. Lost margin is not lost sales revenue." />
     </Kpis>
