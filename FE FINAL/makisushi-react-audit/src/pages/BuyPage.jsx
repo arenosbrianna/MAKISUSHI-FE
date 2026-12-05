@@ -386,7 +386,7 @@ function ServiceLevelPanel({ set }) {
           </table>
         </div>
       </div>
-      <div className="panel c5 whatif">
+      <div className="panel c5 whatif service-level-target">
         <div className="ph"><h2>Stock-coverage planning target</h2><Info t="This percentage sets the stock buffer to aim for. It is a planning goal, not a promise that demand will be covered." /></div>
         <label className="wi-l"><b>{lbl}</b>{owner ? <small> · owner priority loaded</small> : null}</label>
         <input id="selLevel" className="wi-range" type="range" min={0} max={rows.length - 1} step={1} value={selIdx}

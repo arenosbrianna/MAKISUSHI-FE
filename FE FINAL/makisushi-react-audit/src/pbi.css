@@ -340,6 +340,11 @@ body { margin: 0; padding: 0 !important; overflow: hidden; background: #F3F2F1; 
 
 /* Purchasing: the plan's weeks under the running-out chart */
 .canvas.service-level-grid > .service-level-settings { overflow: visible; }
+.canvas.service-level-grid > .service-level-settings > .tablewrap.fitc { flex: none; overflow: visible !important; max-height: none !important; }
+@media (min-width: 1001px) {
+  /* Keep the target panel's right edge fixed and move its left edge inward. */
+  .canvas.service-level-grid > .service-level-target { grid-column: 8 / span 5; }
+}
 .weektable { margin-top: 16px; }
 .weektable .sub { margin-bottom: 6px; }
 .week-plan-wrap { width: 100%; min-width: 0; overflow: hidden; }
