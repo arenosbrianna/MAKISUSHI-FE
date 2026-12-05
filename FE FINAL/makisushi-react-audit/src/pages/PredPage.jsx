@@ -108,7 +108,7 @@ function NextTwoWeeks({ F, tabbar }) {
   const amountBasis = single
     ? `Recipe quantities are shown in ${F[0].uom} of ${F[0].name}. The purchase plan adjusts for expected preparation loss.`
     : "Menu recipe quantities for multiple ingredients are valued in pesos at standard ingredient cost, so different units can be combined. This is not purchase spending; the order plan adjusts for expected preparation loss.";
-  const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? "past range " + (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
+  const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
 
   // the forecast as a four-part message a manager can act on: what is expected, how far it can be off,
   // what the data does not hold, and what to do if the week goes outside it
