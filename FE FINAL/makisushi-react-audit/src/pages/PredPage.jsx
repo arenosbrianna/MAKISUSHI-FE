@@ -107,7 +107,7 @@ function NextTwoWeeks({ F, tabbar }) {
   const topRows = rows.slice(0, 8).map((r) => [r.i.name, single ? r.d14 : r.d14 * r.i.cost, r.i.id]);
   const amountBasis = single
     ? `Recipe quantities are shown in ${F[0].uom} of ${F[0].name}. The purchase plan adjusts for expected preparation loss.`
-    : "Menu recipe quantities for multiple ingredients are valued in pesos at standard ingredient cost, so different units can be combined. This is not purchase spending; the order plan adjusts for expected preparation loss.";
+    : "Estimated standard cost of the forecast ingredient quantities. This is not sales revenue or the amount to purchase.";
   const confNote = (id) => { const r = fcRange([id], 14), row = rows.find((x) => x.i.id === id), v = row ? (single ? row.d14 : row.d14 * row.i.cost) : 0; return r ? (single ? qty(v * r.lo, F[0].uom) + "–" + qty(v * r.hi, F[0].uom) : kpeso(v * r.lo) + "–" + kpeso(v * r.hi).slice(1)) : ""; };
 
   // the forecast as a four-part message a manager can act on: what is expected, how far it can be off,
@@ -117,7 +117,7 @@ function NextTwoWeeks({ F, tabbar }) {
   // the same four-line form as Up to 1 year: Expected (with the change in pesos or kg), Range ("likely X to Y", as on the cards),
   // Not in the forecast, and one line for the tab (here the backup plan)
   const dN = aboutQ(Math.abs(next14 - lastN), single);
-  recs.push({ k: "Expected", t: `${f(next14)} in the next ${n14} days, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
+  recs.push({ k: "Expected", t: `${single ? "" : "Estimated ingredient cost: "}${f(next14)} in the next ${n14} days, ${!lastN || !dN ? `about the same as the last ${n14} days` : `about ${f(dN)} ${next14 >= lastN ? "more" : "less"} than the last ${n14} days`}${fmarks.length ? "; " + fmarks.map(([k, l]) => `${l.toLowerCase()} ${fiso(D.fdates[k])}`).slice(0, 2).join(", ") : ""}` });
   recs.push({ k: "Historical range", t: r14 ? `${f(rnd(next14 * r14.lo))} to ${f(rnd(next14 * r14.hi))} in the next ${n14} days${low.length ? "; larger past errors for: " + low.slice(0, 3).map((r) => r.i.name.replace(/ \(.*\)$/, "")).join(", ") : ""}` : "not enough past weeks to measure it" });
   recs.push({ k: "Not in the forecast", t: NOT_IN });
   recs.push({ k: "Backup plan", t: `if use runs high, buy chilled items the same day at the grocery; test frozen items at +40% on Running out` });
@@ -127,9 +127,9 @@ function NextTwoWeeks({ F, tabbar }) {
     <>
       <div className="pb-head">
         <Kpis>
-          <Kpi label="Next 7 days" value={f(next7)} delta={<span className="t-flat">historical range {rng(next7, r7)}</span>}
+          <Kpi label={single ? "Next 7 days" : "Est. ingredient cost · 7 days"} value={f(next7)} delta={<span className="t-flat">historical range {rng(next7, r7)}</span>}
             info={`Based on past forecast results: actual use fell in this range in ${r7 ? r7.inside : "–"} of ${r7 ? r7.n : "–"} comparable weeks. This is a guide, not a guarantee. ${amountBasis}`} />
-          <Kpi label={`Next ${n14} days`} value={f(next14)} delta={<span className="t-flat">historical range {rng(next14, r14)}</span>}
+          <Kpi label={single ? `Next ${n14} days` : `Est. ingredient cost · ${n14} days`} value={f(next14)} delta={<span className="t-flat">historical range {rng(next14, r14)}</span>}
             info={`The 14 days the plan covers. Actual use fell in this range in ${r14 ? r14.inside : "–"} of ${r14 ? r14.n : "–"} comparable periods in the past year. This is a guide, not a guarantee. ${amountBasis}`} />
           {wm !== null && <Kpi label="Average weekly forecast error" value={pct(wm, 1)} delta={<span className="t-flat">weighted over the past year</span>}
             info={`Average weekly difference between forecast and recorded ingredient use over the past year, weighted by standard ingredient cost. For example, a ₱10,000 forecast at this rate would differ by about ${peso(10000 * wm)}.`} />}
@@ -138,23 +138,23 @@ function NextTwoWeeks({ F, tabbar }) {
       </div>
       <div className="grid canvas">
         <div className="panel c8">
-          <div className="ph"><h2>Expected menu ingredient demand{single ? " · " + F[0].name : " (₱ at standard cost)"}</h2>
+          <div className="ph"><h2>{single ? `Expected ingredient use · ${F[0].name}` : "Estimated standard cost of ingredients needed"}</h2>
             <Info t={`${amountBasis} ${single ? "Shaded band: the model's 80% forecast interval for this ingredient. It is not a guarantee." : r1 ? `Shaded band: the historical range for this group; actual use fell within it in ${r1.inside} of ${r1.n} past periods. It is not a guarantee.` : "Shaded band: historical range where available."} Dotted lines: paydays and holidays.`} /></div>
           <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
-          <Legend items={[["What was used (last 4 weeks)", "var(--accent)"], ["Forecast", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--warn)"]]} />
+          <Legend items={[[single ? "What was used (last 4 weeks)" : "Ingredient use at standard cost", "var(--accent)"], [single ? "Forecast" : "Forecast ingredient cost", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--warn)"]]} />
         </div>
         <div className="panel c4">
           <div className="ph"><h2>What to expect</h2><Info t={`${amountBasis} ${r14 ? `Historical range: actual use fell within it in ${r14.inside} of ${r14.n} comparable periods in the past year. It is a guide, not a guarantee.` : "Not enough comparable past periods to measure a historical range."}`} /></div>
           <ul className="insights">{recs.map((r, k) => <li key={k} className="flat"><i aria-hidden="true">{k + 1}</i><span><b>{r.k}:</b> {r.t}</span></li>)}</ul>
         </div>
         <div className="panel c8">
-          <div className="ph"><h2>Biggest expected use, next {n14} days</h2><Info t={`Most expected use in the next 14 days. ${amountBasis} The range beside each ingredient is based on actual use compared with past forecasts; it is a guide, not a guarantee. Click one to focus on it.`} /></div>
+          <div className="ph"><h2>{single ? `Expected use, next ${n14} days` : `Highest estimated ingredient cost, next ${n14} days`}</h2><Info t={`Most expected use in the next 14 days. ${amountBasis} The range beside each ingredient is based on actual use compared with past forecasts; it is a guide, not a guarantee. Click one to focus on it.`} /></div>
           <HBars items={topRows} fmt={single ? (v) => qty(v, F[0].uom) : (v) => peso(v)} axis={single ? num : kpeso} click onRow={(id) => set({ sel: +id, ing: +id })}
             notes={topRows.map((r) => confNote(r[2]))} label="Biggest expected use" labelWidth={130} />
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>Forecast demand by supplier, next {n14} days</h2><Info t="Menu ingredient demand valued at standard ingredient cost. This is its share of forecast demand, not purchase spending or an order amount." /></div>
-          <Donut items={supItems} fmt={kpeso} legendUnit="peso" center={kpeso(supTotal)} sub="total use" size="auto" label="Forecast ingredient-use value by supplier" />
+          <div className="ph"><h2>Estimated ingredient cost by supplier, next {n14} days</h2><Info t="Estimated standard cost of forecast ingredient quantities grouped by supplier. This is not sales revenue, purchase spending or an order amount." /></div>
+          <Donut items={supItems} fmt={kpeso} legendUnit="peso" center={kpeso(supTotal)} sub="estimated ingredient cost" size="auto" label="Estimated standard cost of forecast ingredients by supplier" />
         </div>
       </div>
     </>
