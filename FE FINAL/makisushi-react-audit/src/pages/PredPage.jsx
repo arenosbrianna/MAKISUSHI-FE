@@ -122,7 +122,7 @@ function NextTwoWeeks({ F, tabbar }) {
   recs.push({ k: "Not in the forecast", t: NOT_IN });
   recs.push({ k: "Backup plan", t: `if use runs high, buy chilled items the same day at the grocery; test frozen items at +40% on Running out` });
 
-  const lineOf = (d, color) => [{ vals: d.act, color: "var(--accent)", name: "What was used", fmt: f }, { vals: d.fc, lo: d.lo, hi: d.hi, color, name: "Forecast", fmt: f }];
+  const lineOf = (d, color) => [{ vals: d.act, color: "var(--accent)", name: "What was used", fmt: f }, { vals: d.fc, lo: d.lo, hi: d.hi, color, bandColor: "var(--series2)", name: "Forecast", fmt: f }];
   return (
     <>
       <div className="pb-head">
@@ -141,7 +141,7 @@ function NextTwoWeeks({ F, tabbar }) {
           <div className="ph"><h2>{single ? `Expected ingredient use · ${F[0].name}` : "Estimated standard cost of ingredients needed"}</h2>
             <Info t={`${amountBasis} ${single ? "Shaded band: the model's 80% forecast interval for this ingredient. It is not a guarantee." : r1 ? `Shaded band: the historical range for this group; actual use fell within it in ${r1.inside} of ${r1.n} past periods. It is not a guarantee.` : "Shaded band: historical range where available."} Dotted lines: paydays and holidays.`} /></div>
           <ComboChart x={histX} h={240} yfmt={(q) => (single ? num(q) : kpeso(q))} marks={histMarks} lines={lineOf({ act: histAct, fc: histFc, lo: histLo, hi: histHi }, "var(--warn)")} />
-          <Legend items={[[single ? "What was used (last 4 weeks)" : "Ingredient use at standard cost", "var(--accent)"], [single ? "Forecast" : "Forecast ingredient cost", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--warn)"]]} />
+          <Legend items={[[single ? "What was used (last 4 weeks)" : "Ingredient use at standard cost", "var(--accent)"], [single ? "Forecast" : "Forecast ingredient cost", "var(--warn)"], [single ? "Model 80% interval" : "Historical range", "var(--series2)"]]} />
         </div>
         <div className="panel c4">
           <div className="ph"><h2>What to expect</h2><Info t={`${amountBasis} ${r14 ? `Historical range: actual use fell within it in ${r14.inside} of ${r14.n} comparable periods in the past year. It is a guide, not a guarantee.` : "Not enough comparable past periods to measure a historical range."}`} /></div>

@@ -131,8 +131,9 @@ export function ComboChart({ x, h = 240, bars = [], lines = [], marks = [], shad
             // Recharts only sees its own components as direct children, so return a flat list (no wrapper elements)
             const yid = axisOf(l), out = [];
             if (l.hi) {
-              out.push(<Area key={`lo${k}`} yAxisId={yid} dataKey={`lo${k}`} stackId={`band${k}`} stroke={l.color} strokeWidth={0.8} strokeDasharray="3 3" fill="transparent" isAnimationActive={false} legendType="none" />);
-              out.push(<Area key={`band${k}`} yAxisId={yid} dataKey={`band${k}`} stackId={`band${k}`} stroke={l.color} strokeWidth={0.8} strokeDasharray="3 3" fill={l.color} fillOpacity={0.16} isAnimationActive={false} legendType="none" />);
+              const bandColor = l.bandColor || l.color;
+              out.push(<Area key={`lo${k}`} yAxisId={yid} dataKey={`lo${k}`} stackId={`band${k}`} stroke={bandColor} strokeWidth={0.8} strokeDasharray="3 3" fill="transparent" isAnimationActive={false} legendType="none" />);
+              out.push(<Area key={`band${k}`} yAxisId={yid} dataKey={`band${k}`} stackId={`band${k}`} stroke={bandColor} strokeWidth={0.8} strokeDasharray="3 3" fill={bandColor} fillOpacity={0.16} isAnimationActive={false} legendType="none" />);
             }
             if (l.area) out.push(<Area key={`area${k}`} yAxisId={yid} dataKey={`l${k}`} stroke={l.color} strokeWidth={0} fill={l.color} fillOpacity={0.14} connectNulls={false} dot={false} isAnimationActive={false} legendType="none" />);
             out.push(<Line key={`line${k}`} yAxisId={yid} dataKey={`l${k}`} stroke={l.color} strokeWidth={l.w === undefined ? 2.2 : l.w} strokeOpacity={l.op === undefined ? 1 : l.op}
