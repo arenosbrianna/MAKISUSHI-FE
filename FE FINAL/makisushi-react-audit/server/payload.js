@@ -241,6 +241,7 @@ async function buildFromSnapshot() {
       hi: selected.hi,
       wmape: fallback ? null : (perf?.wmape ?? choice.wmape ?? null),
       mase: fallback ? null : (perf?.mase ?? choice.mase ?? null),
+      scores: choice.scores || null,
       baselineFallback: !choice.chosen || fallback || !!choice.fallback,
       selectionMonth: byIngEvidence.month || weeklyModelCheck?.month || null,
     };
