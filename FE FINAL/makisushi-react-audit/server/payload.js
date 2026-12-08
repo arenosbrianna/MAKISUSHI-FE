@@ -184,7 +184,7 @@ async function buildFromSnapshot() {
       month: evidence?.month || month?.[1] || "", weeks: evidence?.weeks || +(weeks?.[1] || 0),
       current: evidence?.current || "", chosen: evidence?.chosen || decision?.[1] || decision?.[2] || "",
       switched: evidence?.switched ?? /switched to/.test(note),
-      train_end: checkRun.train_end_date, scores,
+      train_end: checkRun.train_end_date, scores, by_ingredient: evidence?.by_ingredient || {},
     };
   }
 
@@ -203,6 +203,47 @@ async function buildFromSnapshot() {
   for (const r of fcRows) {
     const f = fc[r.ingredient_id], k = fdIdx[r.target_date];
     f.y[k] = round(+r.forecast_qty); f.lo[k] = round(+r.lower80); f.hi[k] = round(+r.upper80);
+  }
+
+  // Alternative per-ingredient forecasts are display-only rows. The selected rows above remain the
+  // shared forecast used by purchasing, inventory projections, reports, and other pages.
+  const byIngEvidence = extractJsonMarker(planRun.notes, "By-ingredient forecast evidence:") || {};
+  const byIngChoices = byIngEvidence.by_ingredient || weeklyModelCheck?.by_ingredient || {};
+  const displayRows = await q(`select ingredient_id, model_name, target_date, forecast_qty, lower80, upper80
+                               from dw.fact_ingredient_forecast
+                               where run_id = $1 and not is_selected and ingredient_id = any($2::int[])
+                               order by ingredient_id, model_name, target_date`, [planRun.run_id, ids]);
+  const displayForecasts = {};
+  for (const r of displayRows) {
+    const id = r.ingredient_id, model = r.model_name;
+    const item = displayForecasts[id] || (displayForecasts[id] = {});
+    const series = item[model] || (item[model] = { y: new Array(fdates.length).fill(null), lo: new Array(fdates.length).fill(null), hi: new Array(fdates.length).fill(null) });
+    const k = fdIdx[r.target_date];
+    if (k === undefined) continue;
+    series.y[k] = round(+r.forecast_qty);
+    series.lo[k] = r.lower80 == null ? null : round(+r.lower80);
+    series.hi[k] = r.upper80 == null ? null : round(+r.upper80);
+  }
+  const fcByIngredient = {};
+  const byIngredientSelectionReady = Object.keys(byIngChoices).length > 0;
+  for (const id of ids) {
+    const choice = byIngChoices[id] || {};
+    const model = choice.chosen || selectedModel;
+    const alt = displayForecasts[id]?.[model];
+    const chosen = model === selectedModel ? fc[id] : alt;
+    const fallback = !chosen;
+    const selected = chosen || fc[id];
+    const perf = choice.scores?.[model];
+    fcByIngredient[id] = {
+      model: fallback ? selectedModel : model,
+      y: selected.y,
+      lo: selected.lo,
+      hi: selected.hi,
+      wmape: fallback ? null : (perf?.wmape ?? choice.wmape ?? null),
+      mase: fallback ? null : (perf?.mase ?? choice.mase ?? null),
+      baselineFallback: !choice.chosen || fallback || !!choice.fallback,
+      selectionMonth: byIngEvidence.month || weeklyModelCheck?.month || null,
+    };
   }
 
   const bts = dayIdx(btRun.holdout_start);
@@ -408,7 +449,7 @@ async function buildFromSnapshot() {
   return {
     meta, ing, series, waste, reasons, so, outcomes, cats, chans, sales, batches, fdates, fc, wmape,
     quality: { missingLatestInventory, forecastMissingCells },
-    plan, deliveries, dishes, mcmp, pering, perm, btd, icost,
+    plan, deliveries, dishes, mcmp, pering, perm, btd, icost, fcByIngredient, byIngredientSelectionReady,
     suppliers, pricesChanged: priceRow.prices > priceRow.ings,
     ext: { f, hi, rain, bts, ff }, engine, weeklyModelCheck, opt: optOut,
     upload: { sku, names, bom, prof }, isales, items,

@@ -165,28 +165,34 @@ function NextTwoWeeks({ F, tabbar }) {
 function ByIngredient({ F }) {
   const { set } = useApp();
   const n14 = Math.min(14, D.fdates.length), HIST = 21;
+  const modelLabel = (name) => ({ HW: "Holt-Winters", SES: "SES", SARIMA: "SARIMA" }[name] || name || "Shared model");
   const x = [...Array.from({ length: HIST }, (_, k) => fd(LAST - HIST + 1 + k)), ...D.fdates.slice(0, n14).map(fiso)];
   const rows = F.map((i) => {
-    const f = D.fcRaw[i.id], pad = (arr) => [...Array(HIST).fill(null), ...arr];
+    const selection = D.fcByIngredient?.[i.id];
+    const f = selection && selection.y?.some((v) => v !== null) ? selection : D.fcRaw[i.id];
+    const pad = (arr) => [...Array(HIST).fill(null), ...arr];
     const act = [...Array.from({ length: HIST }, (_, k) => demandAt(i.id, LAST - HIST + 1 + k)), ...Array(n14).fill(null)];
     const fcv = pad(f.y.slice(0, n14)), lo = pad(f.lo.slice(0, n14)), hi = pad(f.hi.slice(0, n14));
     fcv[HIST - 1] = act[HIST - 1]; lo[HIST - 1] = act[HIST - 1]; hi[HIST - 1] = act[HIST - 1];   // the forecast starts where the use ends
-    return { i, act, fc: fcv, lo, hi, d7: sum(f.y.slice(0, 7)), d14: sum(f.y.slice(0, n14)), conf: confidence(i.id) };
+    return { i, act, fc: fcv, lo, hi, d7: sum(f.y.slice(0, 7)), d14: sum(f.y.slice(0, n14)),
+      selection: selection || { model: D.engine.model, wmape: null, baselineFallback: true } };
   }).filter((r) => r.d14 > 0).sort((p, q) => q.d14 * q.i.cost - p.d14 * p.i.cost);
+  const selectionReady = !!D.byIngredientSelectionReady;
   return (
     <div className="grid canvas">
       <div className="panel c12">
-        <div className="ph"><h2>Menu ingredient demand by ingredient: last 3 weeks and next {n14} days</h2></div>
+        <div className="ph"><h2>Ingredient use by ingredient: last 3 weeks and next {n14} days</h2><Info t={selectionReady ? "Each ingredient is forecast with the model that had the lowest weekly error across 12 rolling two-week checks, provided it beat the simple baseline (MASE below 1). If none passed, the shared weekly model is used. This choice applies to this view only; purchasing and the next-two-weeks forecast keep the shared model." : "Per-ingredient model results are not available yet. This view is temporarily showing the shared weekly model until a weekly retrain saves the 12-start ingredient comparison. Purchasing continues to use that shared model."} /></div>
         <div className={"fgrid" + (rows.length === 1 ? " one" : "")}>
           {rows.length ? rows.map((r) => (
-            <button key={r.i.id} type="button" className="fcard" data-t={"Historical range over " + n14 + " days, based on past actual use"} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
-              <span className="fc-h"><b title={r.i.name}>{r.i.name.replace(/ \(.*\)$/, "")}</b><Chip cls={r.conf.cls}>{r.conf.label}</Chip></span>
+            <button key={r.i.id} type="button" className="fcard" data-t={`${!selectionReady ? "Per-ingredient model results are not available yet; showing the shared weekly model." : r.selection.baselineFallback ? "No per-ingredient candidate beat the simple baseline; using the shared model." : `Chosen ${modelLabel(r.selection.model)} from 12 rolling tests.`} ${r.selection.wmape == null ? "No per-ingredient error score is available yet." : `Weekly test error: ${(r.selection.wmape * 100).toFixed(1)}%; lower is better.`}`} onClick={() => set({ sel: r.i.id, ing: r.i.id, ptab: "forecast" })}>
+              <span className="fc-h"><b title={r.i.name}>{r.i.name.replace(/ \(.*\)$/, "")}</b><Chip cls="flat">{r.selection.baselineFallback ? "Shared · " : ""}{modelLabel(r.selection.model)}</Chip></span>
               <span className="fc-c"><MiniForecast x={x} act={r.act} fc={r.fc} lo={r.lo} hi={r.hi} todayIdx={HIST - 1} fmt={(v) => qty(v, r.i.uom)} /></span>
-              <span className="fc-f"><span>{n14} days <b>{qty(r.d14, r.i.uom)}</b></span><span>{(() => { const g = fcRange([r.i.id], 14); return g ? "historical " + qty(r.d14 * g.lo, r.i.uom).replace(/ (g|kg|pcs?)$/, "") + "–" + qty(r.d14 * g.hi, r.i.uom) : ""; })()}</span></span>
+              <span className="fc-f"><span>{n14} days <b>{qty(r.d14, r.i.uom)}</b></span><span>{(() => { const l = sum(r.selection.lo?.slice(0, n14) || []), h = sum(r.selection.hi?.slice(0, n14) || []); return h > 0 ? `likely ${qty(l, r.i.uom)}–${qty(h, r.i.uom)}` : ""; })()}</span></span>
+              {r.selection.wmape != null && <small className="t-flat">12-test weekly error: {(r.selection.wmape * 100).toFixed(1)}% · lower is better</small>}
             </button>
           )) : <div className="empty">No forecast for these ingredients.</div>}
         </div>
-        <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Historical range</span><span data-t="Based on past weighted weekly miss: up to 25% = High, over 25% to 40% = Medium, over 40% = Low. These labels describe past accuracy, not probability.">High / Medium / Low = past forecast accuracy</span></div>
+        <div className="legend"><span><i style={{ background: "#1E3A8A" }} />Used</span><span><i style={{ background: "#B45309" }} />Forecast</span><span><i style={{ background: "#E8B88A" }} />Likely forecast range</span><span>Model name and 12-test weekly error shown per ingredient</span></div>
       </div>
     </div>
   );
