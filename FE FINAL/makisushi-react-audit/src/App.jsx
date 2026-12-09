@@ -19,7 +19,15 @@ import { ModelsPage } from "./pages/ModelsPage.jsx";
 import { Icon } from "./components/Icons.jsx";
 import { LoginPage } from "./login/LoginPage.jsx";
 import { AccountMenu } from "./login/AccountMenu.jsx";
-import { wasSignedIn, rememberSignIn, forgetSignIn } from "./login/auth.js";
+import { wasSignedIn, rememberSignIn, rememberedUser, forgetSignIn } from "./login/auth.js";
+import { AccountSettingsPage } from "./pages/AccountSettingsPage.jsx";
+
+const ROLE_PAGES = {
+  admin: new Set(["today", "buy", "track", "waste", "inv", "pred", "sales", "weather", "reports", "models", "account"]),
+  manager: new Set(["today", "buy", "track", "waste", "inv", "pred", "sales", "weather", "reports"]),
+  staff: new Set(["today", "track", "waste", "inv"]),
+};
+const canOpenPage = (role, page) => (ROLE_PAGES[role] || ROLE_PAGES.staff).has(page);
 
 // the loading screen: what is happening, and how long it has taken (the first load after the server starts can take a minute)
 function LoadingNote() {
@@ -89,6 +97,7 @@ class PageErrorBoundary extends Component {
 export default function App() {
   const [status, setStatus] = useState({ loading: true, error: null });
   const [signedIn, setSignedIn] = useState(wasSignedIn);
+  const [account, setAccount] = useState(rememberedUser);
   const [S, setS] = useState(initialState);
   const [navExpanded, setNavExpanded] = useState("");
   const [toastMsg, setToastMsg] = useState(null);
@@ -111,6 +120,8 @@ export default function App() {
       .then((j) => {
         if (cancelled || !j) return;
         initModel(j);
+        setAccount(j.session);
+        rememberSignIn(j.session);
         setStatus({ loading: false, error: null });
       })
       .catch((e) => {
@@ -126,11 +137,12 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToastMsg(null), 2400);
   }, []);
   const goto = useCallback((page) => {
+    if (!canOpenPage(account?.role || "admin", page)) page = "today";
     set({ page, cat: "", chan: "" });
     setNavExpanded(SUBTABS[page] ? page : "");
     try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
     window.scrollTo(0, 0);
-  }, [set, setNavExpanded]);
+  }, [account?.role, set, setNavExpanded]);
 
   const onNavPageClick = useCallback((page) => {
     if (S.page === page && SUBTABS[page]) {
@@ -141,17 +153,23 @@ export default function App() {
   }, [S.page, goto, setNavExpanded]);
 
   const openTab = useCallback((page, key, value) => {
+    if (!canOpenPage(account?.role || "admin", page)) return;
     set({ page, [key]: value, cat: "", chan: "" });
     setNavExpanded(page);
     try { history.replaceState(null, "", "#" + page); } catch (e) { /* ignore */ }
-  }, [set, setNavExpanded]);
+  }, [account?.role, set, setNavExpanded]);
 
   // sign out: forget the sign-in and show the login page; the next sign-in loads the data again
   const signOut = useCallback(() => {
     forgetSignIn();
+    setAccount(null);
     setStatus({ loading: true, error: null });
     setSignedIn(false);
   }, []);
+
+  useEffect(() => {
+    if (signedIn && account && !canOpenPage(account.role, S.page)) goto("today");
+  }, [account, signedIn, S.page, goto]);
 
   // export helper used by the pages
   exp.current.onExport = (name) => {
@@ -162,7 +180,7 @@ export default function App() {
   const ctx = useMemo(() => ({ S, set, exp, msgs, goto, toast }), [S, set, goto, toast]);
 
   if (!signedIn) {
-    return <LoginPage onSignIn={() => { rememberSignIn(); setSignedIn(true); }} />;
+    return <LoginPage onSignIn={(signedUser) => { rememberSignIn(signedUser); setAccount(signedUser); setSignedIn(true); }} />;
   }
   if (status.loading) {
     return <Screen><LoadingNote /></Screen>;
@@ -194,6 +212,7 @@ export default function App() {
   else if (S.page === "weather") body = <WeatherCalendarPage S={S} set={set} />;
   else if (S.page === "reports") body = <ReportsPage F={F} />;
   else if (S.page === "models") body = <ModelsPage />;
+  else if (S.page === "account") body = <AccountSettingsPage />;
   else if (S.page === "track") body = <TrackPage />;
   else if (!F.length) body = <div className="panel empty">No ingredients match these filters. Press Reset.</div>;
   else if (S.page === "today") body = <TodayPage F={F} />;
@@ -218,7 +237,7 @@ export default function App() {
             )}
           </div>
           {/* phones: the side navigation (and its account menu) is a row of icons, so Sign out sits here, at the top right */}
-          <div className="top-acct noprint"><AccountMenu user="Admin" onSignOut={signOut} onOpenModels={() => goto("models")} /></div>
+          <div className="top-acct noprint"><AccountMenu user={account?.displayName || account?.username || "Admin"} role={account?.role || "admin"} onSignOut={signOut} onOpenModels={() => goto("models")} onOpenSettings={() => goto("account")} /></div>
         </header>
 
         <div className="pbi-body">
@@ -227,7 +246,7 @@ export default function App() {
               {NAV_GROUPS.map((g) => (
                 <div className="nav-group" key={g}>
                   {g === "Reports" ? <div className="nav-sep" /> : <div className="nav-h">{g}</div>}
-                  {PAGES.filter((p) => p[2] === g).map((p) => {
+            {PAGES.filter((p) => p[2] === g && canOpenPage(account?.role || "admin", p[0])).map((p) => {
                     const sub = SUBTABS[p[0]], cur = p[0] === S.page, curTab = tabOf(p[0], S);
                     return (
                       <div key={p[0]} className={"nav-entry" + (cur ? " cur" : "") + (navExpanded === p[0] ? " open" : "")}>
@@ -247,7 +266,7 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <div className="nav-acct"><AccountMenu user="Admin" onSignOut={signOut} onOpenModels={() => goto("models")} /></div>
+            <div className="nav-acct"><AccountMenu user={account?.displayName || account?.username || "Admin"} role={account?.role || "admin"} onSignOut={signOut} onOpenModels={() => goto("models")} onOpenSettings={() => goto("account")} /></div>
           </nav>
           <div className="pbi-main">
           {SUBTABS[S.page] && <details className="phone-subnav noprint" open={navExpanded === S.page} onToggle={(e) => setNavExpanded(e.currentTarget.open ? S.page : "")}>

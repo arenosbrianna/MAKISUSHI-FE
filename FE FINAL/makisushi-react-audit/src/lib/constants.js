@@ -3,7 +3,7 @@ import { N } from "./model.js";
 
 // The DSS sections: Overview, Purchasing, Tracking, Expiry and waste,
 // Stock risk, Forecast, and Sales and ingredient use.
-export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", weather: "Weather & Calendar", sales: "Sales & use", reports: "Reports", models: "Data models" };
+export const NAVN = { today: "Overview", buy: "Purchasing", track: "Tracking", waste: "Waste", inv: "Stock risk", pred: "Forecast", weather: "Weather & Calendar", sales: "Sales & use", reports: "Reports", models: "Data models", account: "Account settings" };
 // ordered by the decision flow: act first, then what to watch, then what happened
 export const PAGES = [
   ["today", "Overview", "What to do"],
@@ -16,6 +16,7 @@ export const PAGES = [
   ["weather", "Weather & Calendar", "Reports"],
   ["reports", "Reports", "Reports"],
   ["models", "Data models", "Admin"],
+  ["account", "Account settings", "Admin"],
 ];
 // the sub-pages of a page, shown under it in the side navigation: [state key, default, [value, label] ...]
 export const SUBTABS = {
@@ -62,6 +63,7 @@ export const HEADS = {
   sales: ["Sales & ingredient use", "What happened", "How busy the restaurant is and what the kitchen uses.", "Sales and ingredient-consumption monitoring"],
   reports: ["Reports", "Reports", "Ready-made reports to download or print for the owner, the kitchen and the suppliers.", "Reports"],
   models: ["Admin", "Admin", "See which weekly and monthly forecast models are selected and what each one is used for.", "Selected forecast models"],
+  account: ["Account settings", "Admin", "Add staff accounts and control which DSS pages each role can use.", "Account access and roles"],
 };
 
 // one fixed colour per year, never shared

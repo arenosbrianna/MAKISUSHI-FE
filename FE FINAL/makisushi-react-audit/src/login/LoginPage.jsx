@@ -32,7 +32,7 @@ export function LoginPage({ onSignIn }) {
       return;
     }
     setError(null);
-    onSignIn();
+    onSignIn(r.user);
   };
 
   return (

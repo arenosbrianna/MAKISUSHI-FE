@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { buildDashboardPayload } from "./payload.js";
 import { readTracking, saveTracking, deleteTracking, batchTracking } from "./tracking.js";
 import { liveWeather, weatherAt } from "./weather.js";
-import { login, logout, requireSession } from "./auth.js";
+import { login, logout, requireSession, requireRole } from "./auth.js";
+import { listAccounts, createAccount, updateAccount } from "./accounts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -34,10 +35,15 @@ app.post("/api/login", express.json({ limit: "2kb" }), login);
 app.post("/api/logout", logout);
 app.use("/api", requireSession);
 
+app.get("/api/me", (req, res) => res.json({ user: req.user }));
+app.get("/api/accounts", requireRole("admin"), listAccounts);
+app.post("/api/accounts", express.json({ limit: "10kb" }), requireRole("admin"), createAccount);
+app.patch("/api/accounts/:id", express.json({ limit: "5kb" }), requireRole("admin"), updateAccount);
+
 app.get("/api/dashboard", async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
-    res.json(await getPayload());
+    res.json({ ...(await getPayload()), session: req.user });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Could not load the dashboard data from Supabase.", detail: e.message });
