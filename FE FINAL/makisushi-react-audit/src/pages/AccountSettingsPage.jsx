@@ -57,7 +57,7 @@ export function AccountSettingsPage() {
   };
 
   return (
-    <div className="grid canvas account-settings">
+    <div className="grid canvas tall account-settings">
       <section className="panel c12">
         <div className="acct-settings-head">
           <div><h2>Manage access</h2><p>Add a sign-in and choose which DSS pages that person can use. The owner admin sign-in stays configured on the server.</p></div>
