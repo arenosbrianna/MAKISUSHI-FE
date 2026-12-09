@@ -4,15 +4,15 @@
 .acct-btn:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
 .acct-name { font-size: 14px; font-weight: 600; color: #374151; }
 .acct-caret { font-size: 10px; color: #4B5563; }
-.acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 228px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 6px; box-shadow: 0 10px 24px rgba(15, 23, 42, .18); }
-.acct-who { padding: 6px 9px 8px; color: #94A3B8; border-bottom: 1px solid #EAEFF5; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.acct-who b { color: #1F2937; letter-spacing: 0; text-transform: none; }
-.acct-who small { display: block; margin-top: 3px; color: #64748B; font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+.acct-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; width: 240px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 8px; box-shadow: 0 10px 24px rgba(15, 23, 42, .18); }
+.acct-who { padding: 8px 10px 11px; color: #64748B; border-bottom: 1px solid #EAEFF5; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.acct-who b { color: #1F2937; font-weight: 700; }
 .acct-models[hidden] { display: none; }
-.acct-models { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; margin-top: 4px; padding: 8px 9px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer; }
-.acct-models svg { color: #64748B; }
-.acct-arrow { margin-left: auto; color: #94A3B8; font-size: 19px; font-weight: 400; line-height: 1; }
+.acct-models { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; text-align: left; margin-top: 2px; padding: 8px 10px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #334155; cursor: pointer; }
+.acct-models svg { width: 16px; flex: none; color: #64748B; }
+.acct-arrow { display: grid; place-items: center; width: 14px; height: 14px; margin-left: auto; color: transparent; font-size: 0; flex: none; }
+.acct-arrow::after { content: ""; width: 7px; height: 7px; border-top: 1.7px solid #94A3B8; border-right: 1.7px solid #94A3B8; transform: rotate(45deg); }
 .acct-models:hover { background: #EFF6FF; }
 .acct-models:focus-visible { outline: 3px solid #93C5FD; outline-offset: 1px; }
-.acct-out { width: 100%; text-align: left; margin-top: 3px; padding: 8px 9px 5px; border: 0; border-top: 1px solid #EAEFF5; border-radius: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #B91C1C; cursor: pointer; }
+.acct-out { width: 100%; text-align: left; margin-top: 5px; padding: 10px 10px 7px; border: 0; border-top: 1px solid #EAEFF5; border-radius: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #B91C1C; cursor: pointer; }
 .acct-out:focus-visible { outline: 3px solid #93C5FD; outline-offset: 1px; }

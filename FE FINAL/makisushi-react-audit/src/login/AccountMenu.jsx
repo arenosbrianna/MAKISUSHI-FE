@@ -33,7 +33,7 @@ export function AccountMenu({ user, role = "admin", onSignOut, onOpenModels, onO
       </button>
       {open && (
         <div role="menu" className="acct-menu">
-          <div className="acct-who">Signed in as <b>{user}</b><small>{({ admin: "Admin", manager: "Manager", staff: "Staff" }[role] || "Staff")}</small></div>
+          <div className="acct-who">Signed in as <b>{user}</b></div>
           {role === "admin" && <button type="button" role="menuitem" className="acct-models"
             onClick={() => { setOpen(false); onOpenSettings(); }}><Icon name="user" size={16} /><span>Account settings</span><span className="acct-arrow" aria-hidden="true">&gt;</span></button>}
           <button type="button" role="menuitem" className="acct-models" hidden={role !== "admin"}
