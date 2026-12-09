@@ -259,7 +259,7 @@ export function TodayPage({ F }) {
           ) : <div className="empty">Nothing needs attention today.</div>}
         </div>
         <div className="panel c4">
-          <div className="ph"><h2>Key insights</h2><span className="note-inline">Period insights: {fdAsOf(w.a)}–{fdAsOf(w.b)} · run-out outlook and budget use the current plan</span></div>
+          <div className="ph"><h2>Key insights</h2></div>
           <ul className="insights">{ins.map((x, k) => <li key={k} className={x.tone}><i aria-label={INS_ICON[x.tone][1]}>{INS_ICON[x.tone][0]}</i>{x.text}</li>)}</ul>
         </div>
         <OrdersThisWeek F={F} />
