@@ -1,7 +1,7 @@
 // Purchasing: the supplier order sheet for this week and next (with the budget and the owner priority),
 // and the suppliers and prices behind it.
 import { useEffect, useRef, useState } from "react";
-import { D, M, LAST, BYID, fiso, fd, dtxt, idxOf, series, consumedValue, wk, nextDelivery, isWalkin, levelLabel, levelBacktest } from "../lib/model.js";
+import { D, M, LAST, BYID, fiso, fd, dtxt, idxOf, series, consumedValue, wk, nextDelivery, isWalkin, levelLabel, levelBacktest, stockPath } from "../lib/model.js";
 import { peso, kpeso, num, pct, qty, daysTxt, sum, packQty } from "../lib/format.js";
 import { Chip, Info, NoteTip } from "../components/ui.jsx";
 import { ComboChart, Donut } from "../components/Charts.jsx";
@@ -230,7 +230,12 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
     return d ? fiso(d[3]) : null;
   };
   const groups = {};
-  D.plan.filter((p) => p.week === S.week && idset.has(p.ing)).forEach((p) => {
+  D.plan.filter((p) => p.week === S.week && idset.has(p.ing)).map((p) => {
+    if (p.rule !== "daily market buy") return p;
+    const start = (p.week - 1) * 7;
+    const qty = sum(stockPath(p.ing, true).mkt.slice(start, start + 7));
+    return { ...p, qty, cost: qty * BYID[p.ing].cost };
+  }).forEach((p) => {
     const i = BYID[p.ing];
     (groups[i.sup] || (groups[i.sup] = { sup: i, rows: [] })).rows.push({ p, i });
   });
@@ -241,14 +246,15 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
     const orders = rows.filter((r) => r.p.qty > 0), shown = S.allrows ? rows : orders;
     hiddenN += rows.length - orders.length;
     if (!shown.length) return null;
-    const total = sum(orders.map((r) => r.p.cost)), nxt = nextDelivery(rows.map((r) => r.i.id), S.week), lead = g.sup.lead;
+    const total = sum(orders.map((r) => r.p.cost)), nxt = nextDelivery(rows.filter((r) => r.p.rule !== "daily market buy").map((r) => r.i.id), S.week), lead = g.sup.lead;
     const msgOrders = orders.filter((r) => r.p.rule !== "daily market buy");
+    const marketOrders = orders.filter((r) => r.p.rule === "daily market buy");
     nOrd += orders.length;
     const walk = isWalkin(g.sup);
-    if (msgOrders.length) {
+    if (msgOrders.length || (walk && marketOrders.length)) {
       msgs.current[g.sup.sup] = walk
         ? `Grocery list - ${g.sup.supname}${nxt === null ? "" : " (buy on " + dtxt(nxt) + ")"}\n` + msgOrders.map((r) => `[ ] ${r.i.name}: ${r.p.packs} x ${packQty(r.i.pack, r.i.uom)} (${qty(r.p.qty, r.i.uom)} in total)`).join("\n")
-          + orders.filter((r) => r.p.rule === "daily market buy").map((r) => `\n[ ] ${r.i.name}: about ${qty(r.p.qty, r.i.uom)} for the week (buy fresh each day)`).join("")
+          + marketOrders.map((r) => `\n[ ] ${r.i.name}: ${qty(r.p.qty, r.i.uom)} market top-up when needed`).join("")
         : `Hello ${g.sup.supname}, this is Makisushi. We would like to order for delivery ${nxt === null ? "as soon as possible" : "on " + dtxt(nxt)}:\n`
           + msgOrders.map((r) => `- ${r.p.packs} x ${packQty(r.i.pack, r.i.uom)} ${r.i.name}`).join("\n") + "\nThank you!";
     }
@@ -287,7 +293,7 @@ export function OrdersPanel({ F, S, set, exp, msgs }) {
         <tbody key={g.sup.sup}>
           <tr className="sup"><td colSpan={5}><div className="suphead">
             <span><b>{g.sup.supname}</b> · {walk ? "walk-in grocery" : g.sup.contact}<small>{orders.length} · {peso(total)}{when}</small></span>
-            {msgOrders.length ? <button className="linkbtn noprint" onClick={() => copy(g.sup.sup, walk)}>{walk ? "Copy shopping list" : "Copy message"}</button> : null}
+            {(msgOrders.length || (walk && marketOrders.length)) ? <button className="linkbtn noprint" onClick={() => copy(g.sup.sup, walk)}>{walk ? "Copy shopping list" : "Copy message"}</button> : null}
           </div></td></tr>
           {items}
         </tbody>
