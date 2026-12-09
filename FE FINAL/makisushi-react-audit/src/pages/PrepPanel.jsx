@@ -9,9 +9,7 @@ const plateUse = (id, d) => d.q / ((D.upload.prof[id] && D.upload.prof[id].y) ||
 
 // Staff meals are shown only when they are a real part of the need (5% or more); a few grams a day is noise in the records, not a meal.
 const STAFF_MIN = 0.05;
-// Promotion rule: some of the stock on hand will expire before the forecast uses it (batches used oldest first), and that stock is worth
-// at least this much, so selling more of a dish that uses the ingredient saves it from being thrown out.
-const PROMO_MIN_PESOS = 50;
+// Suggest a promotion when forecasted expiry risk could cover at least one more serving of a recently sold dish.
 // whole pieces, and grams in steps of 5 (under 100 g), 10 (under 1 kg) or 100 g; up for an amount to prepare, down for stock counted
 export function nice(v, uom, up) {
   if (!(v > 0)) return 0;
@@ -48,10 +46,11 @@ export function prepRows(F) {
       for (const b of bs) { if (u <= 0) break; if (b.q > 0 && b.exp >= day) { const t = Math.min(b.q, u); b.q -= t; u -= t; } }
     }
     const extra = atRisk * i.cost, stockV = series(i.id).close[LAST] * i.cost;
-    // the dish to promote is the one that uses this ingredient with the best margin per plate among those that are selling
+    // the dish to promote is the best-margin option among dishes sold in the last four weeks
     const best = list.filter((d) => d.u > 0).map((d) => ({ d, margin: d.price - (D.icost[d.id] || 0) })).sort((a, b) => b.margin - a.margin)[0];
-    const promo = !!best && extra >= PROMO_MIN_PESOS && stockV > 0;
-    const plates = promo ? Math.ceil(atRisk / plateUse(i.id, best.d)) : 0;
+    const servingUse = best ? plateUse(i.id, best.d) : Infinity;
+    const promo = !!best && stockV > 0 && atRisk >= servingUse - 1e-9;
+    const plates = promo ? Math.ceil(atRisk / servingUse) : 0;
     // the buy, in whole packs of at least the minimum order
     const short = Math.max(0, total - on);
     const buyNeed = fresh ? total : short;
@@ -103,7 +102,7 @@ export function PrepKpis({ F }) {
       <Kpi label="Staff meals and other kitchen use" value={pct(totV ? staffV / totV : 0, 0)} icon="user" delta={<span>{peso(staffV)} of tomorrow's need</span>}
         info="Share of tomorrow's total ingredient need attributed to staff meals and other use outside dishes sold. The peso amount values the needed ingredient quantities at standard cost; it is not money paid for meals." />
       <Kpi act={{ page: "inv", tab: "status", hint: "Expiry dates" }} label="Dishes to promote" value={String(pushes.length)} icon="tag" delta={<span>could expire if use stays near forecast</span>}
-        info="Number of dishes suggested for promotion because some ingredient stock may expire before the kitchen uses it." />
+        info="Suggests a recently sold dish when forecasted stock left at expiry is enough for at least one more serving. There is no fixed peso cutoff." />
     </Kpis>
   );
 }
