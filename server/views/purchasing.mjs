@@ -1,4 +1,4 @@
-import { num, pesoFmt, fmtNum, RULES, SCENARIO_META, MODEL_LABEL } from '../lib/analysis.mjs';
+import { num, pesoFmt, fmtNum, RULES, SCENARIO_META, MODEL_LABEL, simulate } from '../lib/analysis.mjs';
 import { label, labelDM, addDays } from '../lib/dates.mjs';
 import { readPlanLines } from '../lib/decisions.mjs';
 import {
@@ -62,9 +62,19 @@ export const purchasingView = async (budgetParam) => {
     });
   }
   const weekStart = scenarios[0] ? runs[0].plan_week_start : st.today;
+  const pechay = st.ings.find((ing) => ing.name.trim().toLowerCase() === 'baguio pechay');
+  const marketTopups = pechay ? (() => {
+    const dates = st.horizon.slice(0, 7);
+    const batches = st.batchesBy.get(pechay.id) ?? [];
+    const arrivals = st.arrivalsBy.get(pechay.id) ?? [];
+    const demand = dates.map((date) => st.demand(pechay.id, date));
+    const marketQty = simulate(batches, arrivals, dates, demand).unmet.reduce((total, value) => total + value, 0);
+    return [{ name: pechay.name, qtyBase: marketQty, qtyText: marketQty > 1e-9 ? `${fmtNum(marketQty, 0)} ${pechay.uom}` : '' }];
+  })() : [];
   const storage = st.storage.map((s) => ({ type: s.storage_type, capacity: num(s.capacity), pool: num(s.pool) }));
   return {
     shell, empty: false, budget, budgets, scenarios, recommendedId: recommended?.scenario ?? scenarios[0]?.id,
+    marketTopups,
     week: `${label(weekStart)} – ${label(addDays(weekStart, 6))}`,
     storage,
     storageText: `Chilled ${Math.round(storage.find((s) => s.type === 'chilled')?.capacity ?? 0)} L · Frozen ${Math.round(storage.find((s) => s.type === 'frozen')?.capacity ?? 0)} L · shared pool ${Math.round(Math.max(...storage.map((s) => s.pool), 0))} L`,

@@ -14,6 +14,7 @@ interface Scenario {
 }
 interface PurchasingData {
   shell: ShellInfo; empty: boolean; message?: string; budget: number; budgets: number[]; scenarios: Scenario[]; recommendedId: string; week: string; storageText: string; runInfo: string;
+  marketTopups: { name: string; qtyBase: number; qtyText: string }[];
 }
 
 const peso = (v: number) => `₱${Math.round(v).toLocaleString('en-US')}`;
@@ -33,6 +34,16 @@ export const PurchasingPage: React.FC = () => {
   const sc = data && !data.empty ? data.scenarios.find((s) => s.id === (scenario ?? data.recommendedId)) ?? data.scenarios[0] : undefined;
   const lineKey = (s: Scenario, l: Line) => `${s.optRunId}:${l.ingredientId}`;
   const isDone = (s: Scenario, l: Line) => overrides[lineKey(s, l)] ?? l.done;
+  const copyShoppingList = async () => {
+    if (!sc || !data) return;
+    const pechay = data.marketTopups.find((item) => item.name.trim().toLowerCase() === 'baguio pechay');
+    const lines = sc.lines.filter((line) => line.name.trim().toLowerCase() !== 'baguio pechay').map((line) => `[ ] ${line.name}: ${line.qtyText}`);
+    if (pechay && pechay.qtyBase > 0) lines.push(`[ ] ${pechay.name}: ${pechay.qtyText} · market top-up when stock is short`);
+    else if (pechay) lines.push(`${pechay.name}: no market top-up needed this week`);
+    const text = `Makisushi shopping list · ${data.week}\n${lines.join('\n')}`;
+    try { await navigator.clipboard.writeText(text); toast('Shopping list copied', 'ok'); }
+    catch { toast('Could not copy the shopping list. Check clipboard permissions.', 'err'); }
+  };
 
   const toggle = async (s: Scenario, l: Line, value: boolean) => {
     const k = lineKey(s, l);
@@ -57,6 +68,7 @@ export const PurchasingPage: React.FC = () => {
               <p style={css('margin: 0; font-size: 15px; color: #4B5563; max-width: 820px')}>Pick a scenario, check the constraints, then work through the purchasing list. Orders are placed by phone or messaging outside the system (§3.3.6). Tick each line when it's done so Tracking can match deliveries.</p>
             </div>
             <div className="no-print" style={css('display: flex; gap: 10px; flex-wrap: wrap')}>
+              <button className="btn" type="button" onClick={copyShoppingList}>Copy shopping list</button>
               <button className="btn" type="button" onClick={() => window.print()}>Print / PDF</button>
               {(() => {
                 const s = statusOf(`weekly_order:${sc.id}:${sc.weekStart}`, sc.status);
@@ -132,7 +144,7 @@ export const PurchasingPage: React.FC = () => {
                   <th className="th" style={css('text-align: right')}>Unit cost</th><th className="th" style={css('text-align: right')}>Line cost</th>
                 </tr></thead>
                 <tbody>
-                  {sc.lines.map((l) => (
+                  {sc.lines.filter((line) => line.name.trim().toLowerCase() !== 'baguio pechay').map((l) => (
                     <tr key={l.ingredientId}>
                       <td className="td"><label style={css('display: inline-flex; min-width: 44px; min-height: 44px; align-items: center')}><input type="checkbox" checked={isDone(sc, l)} onChange={(e) => toggle(sc, l, e.target.checked)} aria-label={`Mark ${l.name} as ordered`} style={css('width: 20px; height: 20px')} /></label></td>
                       <td className="td" style={cx('font-weight: 700; white-space: nowrap', { color: l.urgent ? '#B91C1C' : '#111827' })}>{l.urgent ? '● ' : ''}{l.byText}</td>
@@ -145,7 +157,20 @@ export const PurchasingPage: React.FC = () => {
                       <td className="td mono" style={css('text-align: right; font-weight: 600')}>{l.lineText}</td>
                     </tr>
                   ))}
-                  {sc.lines.length === 0 && <tr><td className="td" colSpan={9} style={css('color: #4B5563')}>This scenario orders nothing this week.</td></tr>}
+                  {data.marketTopups.map((item) => (
+                    <tr key={`market-${item.name}`}>
+                      <td className="td">—</td>
+                      <td className="td" style={css('font-weight: 700; white-space: nowrap')}>When needed</td>
+                      <td className="td" style={css('font-weight: 700')}>{item.name}</td>
+                      <td className="td">Market purchase</td>
+                      <td className="td">—</td>
+                      <td className="td">Same day</td>
+                      <td className="td"><div className="mono" style={css('font-weight: 600')}>{item.qtyBase > 0 ? item.qtyText : 'No top-up needed'}</div><div style={css('font-size: 12px; color: #4B5563')}>only when stock is short</div></td>
+                      <td className="td mono" style={css('text-align: right')}>—</td>
+                      <td className="td mono" style={css('text-align: right')}>—</td>
+                    </tr>
+                  ))}
+                  {sc.lines.filter((line) => line.name.trim().toLowerCase() !== 'baguio pechay').length === 0 && data.marketTopups.length === 0 && <tr><td className="td" colSpan={9} style={css('color: #4B5563')}>This scenario orders nothing this week.</td></tr>}
                   <tr><td className="td" colSpan={8} style={css('font-weight: 800; text-align: right')}>Total</td><td className="td mono" style={css('text-align: right; font-weight: 600')}>{sc.cost}</td></tr>
                 </tbody>
               </table>
